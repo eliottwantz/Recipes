@@ -19,9 +19,15 @@ description = "Build the development app for the simulator"
 run = "xcodebuild -project Recipes.xcodeproj -scheme Recipes -destination 'generic/platform=iOS Simulator' -skipMacroValidation build | xcbeautify"
 shell = "bash -o pipefail -c"
 
+[tasks.test]
+description = "Test the app in a simulator"
+usage = 'arg "[simulator]" default="iPhone 18 Pro" help="Name of the simulator"'
+run = "xcodebuild -project Recipes.xcodeproj -scheme Recipes -destination \"platform=iOS Simulator,name=${usage_simulator?}\" -skipMacroValidation test | xcbeautify"
+shell = "bash -o pipefail -c"
+
 [tasks.check]
-description = "Build the app and test the Worker"
-depends = ["build", "worker:test"]
+description = "Test the app and the Worker"
+depends = ["test", "worker:test"]
 
 [tasks.clean]
 shell = "bash -o pipefail -c"

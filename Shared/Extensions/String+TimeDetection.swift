@@ -7,254 +7,102 @@
 
 import Foundation
 
-struct DetectedTime {
+nonisolated struct DetectedTime {
   let range: Range<String.Index>
-  let matchedText: String
-  let hours: Int
-  let minutes: Int
-  let seconds: Int
+  let totalSeconds: Int
 
-  var totalSeconds: Int {
-    hours * 3600 + minutes * 60 + seconds
-  }
+  var hours: Int { totalSeconds / 3600 }
+  var minutes: Int { totalSeconds % 3600 / 60 }
+  var seconds: Int { totalSeconds % 60 }
 }
 
 extension String {
-  /// Detects time expressions in the string and returns their ranges and parsed durations
-  func detectTimes() -> [DetectedTime] {
-    var detectedTimes: [DetectedTime] = []
+  /// Finds durations to offer as timers, in English and French: "5 minutes", "1 h 30",
+  /// "one hour and 10 minutes". For a range such as "5-7 minutes", it is the shortest one.
+  nonisolated func detectTimes() -> [DetectedTime] {
+    TimePattern.duration.matches(in: self, range: NSRange(startIndex..., in: self))
+      .compactMap { match in
+        func text(_ group: String) -> String? {
+          Range(match.range(withName: group), in: self).map { String(self[$0]) }
+        }
+        func value(_ group: String) -> Double? { text(group).flatMap(TimePattern.value) }
 
-    // Build the word number pattern for regex
-    let wordNumberPattern = TimeDetectionHelper.wordNumberPattern
+        let seconds: Double
+        if let hours = value("hours") {
+          seconds =
+            (hours + (text("andHalf") == nil ? 0 : 0.5)) * 3600 + (value("extraMinutes") ?? value("bareMinutes") ?? 0) * 60
+        } else if let minutes = value("minutes") {
+          seconds =
+            (minutes + (text("andHalfMinute") == nil ? 0 : 0.5)) * 60 + (value("extraSeconds") ?? 0)
+        } else if let onlySeconds = value("seconds") {
+          seconds = onlySeconds
+        } else {
+          seconds = 30 * 60  // "half an hour"
+        }
 
-    // Pattern 1: Compound time (e.g., "1 hour and 30 minutes", "one hour and five minutes")
-    let compoundPattern =
-      #"(?:(\d+|"# + wordNumberPattern + #")\s*(?:hours?|hrs?)\s*(?:and)?\s*(\d+|"#
-      + wordNumberPattern + #")\s*(?:minutes?|mins?))"#
-
-    // Pattern 2: Range time with minimum value (e.g., "5-7 minutes", "5 to 7 minutes")
-    let rangePattern =
-      #"(?:(\d+|"# + wordNumberPattern + #")\s*(?:to|-)\s*(?:\d+|"# + wordNumberPattern
-      + #")\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?))"#
-
-    // Pattern 3: Decimal time (e.g., "1.5 hours", "1,5 hours")
-    let decimalPattern = #"(?:(\d+[.,]\d+)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?))"#
-
-    // Pattern 4: Simple time (e.g., "5 minutes", "five minutes", "30 sec")
-    let simplePattern =
-      #"(?:(\d+|"# + wordNumberPattern + #")\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?))"#
-
-    // Combine all patterns with word boundaries
-    let combinedPattern =
-      #"\b(?:"# + compoundPattern + "|" + rangePattern + "|" + decimalPattern + "|" + simplePattern
-      + #")\b"#
-
-    guard let regex = try? NSRegularExpression(pattern: combinedPattern, options: .caseInsensitive)
-    else {
-      return []
-    }
-
-    let nsString = self as NSString
-    let matches = regex.matches(
-      in: self, options: [], range: NSRange(location: 0, length: nsString.length))
-
-    for match in matches {
-      guard let range = Range(match.range, in: self) else { continue }
-      let matchedText = String(self[range])
-
-      // Parse the matched text to extract time components
-      if let detectedTime = TimeDetectionHelper.parseTimeExpression(matchedText, range: range) {
-        detectedTimes.append(detectedTime)
+        // The timer picker stops just before 24 hours.
+        guard let range = Range(match.range, in: self), seconds >= 1, seconds < 24 * 3600 else {
+          return nil
+        }
+        return DetectedTime(range: range, totalSeconds: Int(seconds.rounded()))
       }
-    }
-
-    return detectedTimes
   }
 }
 
-// MARK: - Helper
-
-private enum TimeDetectionHelper {
-  static let wordNumberPattern =
-    #"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty(?:-?(?:one|two|three|four|five|six|seven|eight|nine))?|thirty(?:-?(?:one|two|three|four|five|six|seven|eight|nine))?|forty(?:-?(?:one|two|three|four|five|six|seven|eight|nine))?|fifty(?:-?(?:one|two|three|four|five|six|seven|eight|nine))?|sixty(?:-?(?:one|two|three|four|five|six|seven|eight|nine))?|seventy(?:-?(?:one|two|three|four|five|six|seven|eight|nine))?|eighty(?:-?(?:one|two|three|four|five|six|seven|eight|nine))?|ninety(?:-?(?:one|two|three|four|five|six|seven|eight|nine))?)"#
-
-  static let wordToNumber: [String: Int] = [
-    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
-    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
-    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20,
-    "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
-    "seventy": 70, "eighty": 80, "ninety": 90,
+private nonisolated enum TimePattern {
+  private static let ones: [String: Double] = [
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+    "nine": 9,
+    "an": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "sept": 7, "huit": 8,
+    "neuf": 9,
+  ]
+  private static let teens: [String: Double] = [
+    "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+    "dix": 10, "onze": 11, "douze": 12, "treize": 13, "quatorze": 14, "quinze": 15, "seize": 16,
+  ]
+  private static let tens: [String: Double] = [
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70,
+    "eighty": 80, "ninety": 90,
+    "vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60,
   ]
 
-  static func parseWordNumber(_ word: String) -> Int? {
-    let lowercased = word.lowercased()
-
-    // Check if it's a simple number word
-    if let number = wordToNumber[lowercased] {
-      return number
-    }
-
-    // Handle hyphenated compound numbers (e.g., "twenty-three", "thirty-five")
-    if lowercased.contains("-") {
-      let parts = lowercased.split(separator: "-")
-      if parts.count == 2,
-        let tens = wordToNumber[String(parts[0])],
-        let ones = wordToNumber[String(parts[1])]
-      {
-        return tens + ones
-      }
-    }
-
-    return nil
+  static func value(_ text: String) -> Double? {
+    if let number = Quantity.value(of: text) { return number }
+    let words = text.lowercased().split { $0 == "-" || $0.isWhitespace }.map(String.init)
+    let values = words.compactMap { ones[$0] ?? teens[$0] ?? tens[$0] }
+    return values.count == words.count && !values.isEmpty ? values.reduce(0, +) : nil
   }
 
-  static func parseNumber(_ text: String) -> Int? {
-    // Try parsing as integer
-    if let number = Int(text) {
-      return number
+  static let duration: NSRegularExpression = {
+    func anyOf(_ words: [String: Double]) -> String {
+      "(?:" + words.keys.sorted { $0.count > $1.count }.joined(separator: "|") + ")"
     }
+    let number =
+      #"(?:\#(Quantity.pattern)|(?:\#(anyOf(tens))(?:[-\s]\#(anyOf(ones)))?"#
+      + #"|\#(anyOf(teens))|\#(anyOf(ones)))(?!\p{L}))"#
+    // Only the first number of a range is kept.
+    let rest = #"(?:\s*(?:[-–—]|\b(?:to|or|à|ou)\b)\s*\#(number))?[\s-]*"#
+    let and = #"\s*(?:,|\band\b|\bet\b)?\s*"#
+    let hourUnit = #"(?:hours?|heures?|hrs?|h)(?!\p{L})"#
+    let minuteUnit = #"(?:minutes?|mins?|mn)(?!\p{L})"#
+    let secondUnit = #"(?:seconds?|secondes?|secs?)(?!\p{L})"#
 
-    // Try parsing as word number
-    return parseWordNumber(text)
-  }
+    // "1 h 30" has no minutes unit.
+    let bareMinutes = #"(?<=h)\s?(?<bareMinutes>[0-5]\d)(?!\d|\s?(?:g|kg|ml|cl|°|%))"#
+    let hours =
+      #"(?<hours>\#(number))\#(rest)\#(hourUnit)"#
+      + #"(?:(?<andHalf>\s+(?:and\s+a\s+half|et\s+demie?)\b)"#
+      + #"|\#(and)(?<extraMinutes>\#(number))\#(rest)\#(minuteUnit)|\#(bareMinutes))?"#
+    let minutes =
+      #"(?<minutes>\#(number))\#(rest)\#(minuteUnit)"#
+      + #"(?:(?<andHalfMinute>\s+(?:and\s+a\s+half|et\s+demie?)\b)"#
+      + #"|\#(and)(?<extraSeconds>\#(number))\#(rest)\#(secondUnit))?"#
+    let seconds = #"(?<seconds>\#(number))\#(rest)\#(secondUnit)"#
+    let half = #"(?:half\s+an\s+hour|(?:une\s+)?demi[-\s]heure)\b"#
 
-  static func parseDecimalNumber(_ text: String) -> Double? {
-    // Handle both US (1.5) and EU (1,5) decimal formats
-    let normalized = text.replacingOccurrences(of: ",", with: ".")
-    return Double(normalized)
-  }
-
-  static func normalizeUnit(_ unit: String) -> String {
-    let lowercased = unit.lowercased()
-    if lowercased.hasPrefix("hour") || lowercased.hasPrefix("hr") {
-      return "hours"
-    } else if lowercased.hasPrefix("min") {
-      return "minutes"
-    } else if lowercased.hasPrefix("sec") {
-      return "seconds"
-    }
-    return lowercased
-  }
-
-  static func parseTimeExpression(_ text: String, range: Range<String.Index>) -> DetectedTime? {
-    var hours = 0
-    var minutes = 0
-    var seconds = 0
-
-    // Check for compound time (e.g., "1 hour and 30 minutes")
-    let compoundPattern =
-      #"(\d+|\w+(?:-\w+)?)\s*(?:hours?|hrs?)\s*(?:and)?\s*(\d+|\w+(?:-\w+)?)\s*(?:minutes?|mins?)"#
-    if let compoundRegex = try? NSRegularExpression(
-      pattern: compoundPattern, options: .caseInsensitive)
-    {
-      let nsText = text as NSString
-      if let match = compoundRegex.firstMatch(
-        in: text, options: [], range: NSRange(location: 0, length: nsText.length))
-      {
-        if match.numberOfRanges >= 3 {
-          let hourText = nsText.substring(with: match.range(at: 1))
-          let minuteText = nsText.substring(with: match.range(at: 2))
-
-          if let h = parseNumber(hourText), let m = parseNumber(minuteText) {
-            hours = h
-            minutes = m
-            return DetectedTime(
-              range: range, matchedText: text, hours: hours, minutes: minutes, seconds: seconds)
-          }
-        }
-      }
-    }
-
-    // Check for range time (e.g., "5-7 minutes", "5 to 7 minutes") - use minimum
-    let rangePattern =
-      #"(\d+|\w+(?:-\w+)?)\s*(?:to|-)\s*(?:\d+|\w+(?:-\w+)?)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)"#
-    if let rangeRegex = try? NSRegularExpression(pattern: rangePattern, options: .caseInsensitive) {
-      let nsText = text as NSString
-      if let match = rangeRegex.firstMatch(
-        in: text, options: [], range: NSRange(location: 0, length: nsText.length))
-      {
-        if match.numberOfRanges >= 3 {
-          let minValueText = nsText.substring(with: match.range(at: 1))
-          let unitText = nsText.substring(with: match.range(at: 2))
-
-          if let value = parseNumber(minValueText) {
-            let unit = normalizeUnit(unitText)
-            switch unit {
-            case "hours": hours = value
-            case "minutes": minutes = value
-            case "seconds": seconds = value
-            default: break
-            }
-            return DetectedTime(
-              range: range, matchedText: text, hours: hours, minutes: minutes, seconds: seconds)
-          }
-        }
-      }
-    }
-
-    // Check for decimal time (e.g., "1.5 hours", "1,5 hours")
-    let decimalPattern = #"(\d+[.,]\d+)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)"#
-    if let decimalRegex = try? NSRegularExpression(
-      pattern: decimalPattern, options: .caseInsensitive)
-    {
-      let nsText = text as NSString
-      if let match = decimalRegex.firstMatch(
-        in: text, options: [], range: NSRange(location: 0, length: nsText.length))
-      {
-        if match.numberOfRanges >= 3 {
-          let valueText = nsText.substring(with: match.range(at: 1))
-          let unitText = nsText.substring(with: match.range(at: 2))
-
-          if let value = parseDecimalNumber(valueText) {
-            let unit = normalizeUnit(unitText)
-            switch unit {
-            case "hours":
-              let totalMinutes = Int(value * 60)
-              hours = totalMinutes / 60
-              minutes = totalMinutes % 60
-            case "minutes":
-              let totalSeconds = Int(value * 60)
-              minutes = totalSeconds / 60
-              seconds = totalSeconds % 60
-            case "seconds":
-              seconds = Int(value)
-            default: break
-            }
-            return DetectedTime(
-              range: range, matchedText: text, hours: hours, minutes: minutes, seconds: seconds)
-          }
-        }
-      }
-    }
-
-    // Check for simple time (e.g., "5 minutes", "five minutes")
-    let simplePattern = #"(\d+|\w+(?:-\w+)?)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)"#
-    if let simpleRegex = try? NSRegularExpression(pattern: simplePattern, options: .caseInsensitive)
-    {
-      let nsText = text as NSString
-      if let match = simpleRegex.firstMatch(
-        in: text, options: [], range: NSRange(location: 0, length: nsText.length))
-      {
-        if match.numberOfRanges >= 3 {
-          let valueText = nsText.substring(with: match.range(at: 1))
-          let unitText = nsText.substring(with: match.range(at: 2))
-
-          if let value = parseNumber(valueText) {
-            let unit = normalizeUnit(unitText)
-            switch unit {
-            case "hours": hours = value
-            case "minutes": minutes = value
-            case "seconds": seconds = value
-            default: break
-            }
-            return DetectedTime(
-              range: range, matchedText: text, hours: hours, minutes: minutes, seconds: seconds)
-          }
-        }
-      }
-    }
-
-    return nil
-  }
+    return try! NSRegularExpression(
+      pattern: #"(?<![\p{L}\p{N}]|\d[.,/])(?:\#(half)|\#(hours)|\#(minutes)|\#(seconds))"#,
+      options: .caseInsensitive)
+  }()
 }

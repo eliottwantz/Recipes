@@ -5,6 +5,7 @@
 //  Created by Eliott on 2025-10-08.
 //
 
+import IssueReporting
 import SwiftUI
 
 @main
@@ -13,6 +14,8 @@ struct RecipesApp: App {
   @Environment(\.scenePhase) private var scenePhase
 
   init() {
+    // Tests run inside the app, but set up their own database.
+    guard !isTesting else { return }
     Storage.configure()
     Task.detached {
       await TimerManager.shared.cleanupExpiredTimers()
@@ -21,13 +24,15 @@ struct RecipesApp: App {
 
   var body: some Scene {
     WindowGroup {
-      ContentView()
-        .onOpenURL { url in
-          AppRouter.shared.handleDeepLink(url)
-        }
+      if !isTesting {
+        ContentView()
+          .onOpenURL { url in
+            AppRouter.shared.handleDeepLink(url)
+          }
+      }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in
-      guard phase == .active else { return }
+      guard phase == .active, !isTesting else { return }
       Task { await RecipeInbox.shared.importPending() }
     }
   }

@@ -124,7 +124,9 @@
           ],
         },
       ],
-    }, {
+    },
+    { "kind": "folder", "path": "RecipesTests", "target-membership": [ "RecipesTests" ] },
+    {
       "kind": "group",
       "name": "Frameworks",
       "children": [
@@ -139,6 +141,7 @@
         { "path": "<PRODUCTS>/Recipes.app", "id": "5517C2832E9720AB00F64C53", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/RecipeShareExtension.appex", "id": "555EDC682EAC3960006DC041", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Recipes/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/TimerLiveActivityExtension.appex", "id": "5580A3FA2EF4C18200112748", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "Recipes/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/RecipesTests.xctest", "id": "55CC9C1330D84F8000867C9B", "type": "wrapper.cfbundle", "index": false },
       ],
     },
     { "path": "AppIcon.icon", "target-membership": [ "Recipes/resources" ] },
@@ -325,6 +328,37 @@
         "TARGETED_DEVICE_FAMILY": "1",
         "VALIDATE_PRODUCT[config=Release]": "YES",
       },
+    }, {
+      "name": "RecipesTests",
+      "id": "55CC9C1230D84F8000867C9B",
+      "product": "Products/RecipesTests.xctest",
+      "product-type": "bundle.unit-test",
+      "dependencies": [
+        "Recipes",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "CODE_SIGN_STYLE": "Automatic",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "IPHONEOS_DEPLOYMENT_TARGET": "26.2",
+        "PRODUCT_BUNDLE_IDENTIFIER": "$(APP_BUNDLE_ID).Tests",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "iphoneos",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "NO",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+        "SWIFT_EMIT_LOC_STRINGS": "NO",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "6.0",
+        "TARGETED_DEVICE_FAMILY": "1",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Recipes.app/Recipes",
+      },
     },
   ],
   "build-settings": {
@@ -395,5 +429,5 @@
     "SWIFT_VERSION": "6.0",
   },
   "last-upgrade": "26.2",
-  "last-swift-update": "26.2",
+  "last-swift-update": "27.3",
 }
