@@ -25,7 +25,14 @@ In Xcode, the **Recipes** scheme runs the development app and **Recipes Release*
 
 ## Changing the database
 
-A new table or column has to reach the Production iCloud schema before the release that uses it:
+Nothing is in the Production iCloud schema yet, so the schema can still change freely:
+
+1. Edit the "Create tables" migration in `Shared/Storage/Storage.swift` directly. Debug builds notice and start over with an empty database.
+2. Make the same change in `Configuration/CloudKit.ckdb`, then run `mise run cloudkit:push`. It only touches the Development schema, and deletes the data of removed fields.
+
+After the first Production deployment, only add migrations, and never change or remove what exists.
+
+From then on, a new table or column has to reach the Production iCloud schema before the release that uses it:
 
 1. Run Recipes Dev on an iPhone and save a record that uses the change. That adds it to the Development schema.
 2. `mise run cloudkit:pull`, then review and commit `Configuration/CloudKit.ckdb`.

@@ -174,7 +174,8 @@ struct TimerLiveActivity: Widget {
           remaining > .seconds(60 * 60) ? .hourMinuteSecond : .minuteSecond
         Text(remaining.formatted(.time(pattern: pattern)))
       default:
-        EmptyView()
+        Label("Timer ended", systemImage: "bell.fill")
+          .labelStyle(.iconOnly)
       }
     }
     .monospacedDigit()

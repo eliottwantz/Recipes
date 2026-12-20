@@ -7,11 +7,11 @@
 
 import SwiftUI
 
-struct ToolbarButtonStyle: PrimitiveButtonStyle {
+struct ToolbarButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .labelStyle(.iconOnly)
-      .font(.system(size: 22))
+      .font(.title2)
       .tint(.primary)
       .foregroundColor(
         configuration.role == .destructive ? Color.red : nil
@@ -19,30 +19,9 @@ struct ToolbarButtonStyle: PrimitiveButtonStyle {
       .frame(width: 48, height: 48)
       .contentShape(.circle)
       .glassEffect(.regular.interactive(), in: .circle)
-      .onTapGesture {
-        configuration.trigger()
-      }
   }
 }
 
-#Preview {
-  VStack {
-    Button {
-      print("Tapped")
-    } label: {
-      Label("Add", systemImage: "plus")
-    }
-    .buttonStyle(.bordered)
-
-    Button {
-      print("Tapped")
-    } label: {
-      Label("Add", systemImage: "plus")
-    }
-    .buttonStyle(.toolbar)
-  }
-}
-
-extension PrimitiveButtonStyle where Self == ToolbarButtonStyle {
+extension ButtonStyle where Self == ToolbarButtonStyle {
   static var toolbar: ToolbarButtonStyle { ToolbarButtonStyle() }
 }

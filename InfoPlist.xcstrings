@@ -1,40 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "CFBundleDisplayName" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recipes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recettes"
-          }
-        }
-      }
-    },
-    "CFBundleName" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recipes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recettes"
-          }
-        }
-      }
-    },
     "NSAlarmKitUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -75,13 +41,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The microphone is used for text to speech capabilities."
+            "value" : "The microphone is used to speak your ingredients instead of typing them."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Le microphone est utilisé pour les fonctionnalités de synthèse vocale."
+            "value" : "Le micro sert à dicter vos ingrédients au lieu de les écrire."
           }
         }
       }

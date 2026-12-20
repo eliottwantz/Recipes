@@ -64,10 +64,6 @@ struct RecipesAPI: Sendable {
       .orThrow(APIError.server(statusCode: 200))
   }
 
-  func deleteMuseKey() async throws {
-    try await send("DELETE", "v1/mcp-key")
-  }
-
   func inbox() async throws -> [InboxItem] {
     let response = try await send("GET", "v1/inbox")
     return try JSONDecoder().decode([String: [InboxItem]].self, from: response)["items"] ?? []
