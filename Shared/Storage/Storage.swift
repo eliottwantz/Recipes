@@ -73,16 +73,7 @@ enum Storage {
       return database
     }
 
-    var database = try SQLiteData.defaultDatabase(path: url.path, configuration: configuration)
-    #if DEBUG
-      // Migrations can be edited freely until they ship. Removing the sync metadata too makes
-      // iCloud send everything again.
-      if try database.read(migrator.hasSchemaChanges) {
-        try database.close()
-        removeDatabase(url.lastPathComponent, in: url.deletingLastPathComponent())
-        database = try SQLiteData.defaultDatabase(path: url.path, configuration: configuration)
-      }
-    #endif
+    let database = try SQLiteData.defaultDatabase(path: url.path, configuration: configuration)
     try migrator.migrate(database)
     #if DEBUG && targetEnvironment(simulator)
       try database.write { db in
@@ -94,8 +85,8 @@ enum Storage {
 
   static let migrator: DatabaseMigrator = {
     var migrator = DatabaseMigrator()
-    // Nothing has shipped yet, so change these tables directly. Once the iCloud schema is in
-    // Production, add a new migration for every change instead.
+    // These tables are in the Production iCloud schema. Never edit a migration: register a new one
+    // for every change, and only add tables or columns (see "Changing the database" in the README).
     //
     // iCloud can deliver rows without some of their fields, which then get these defaults. Each one
     // has to be readable: a single row that isn't makes every query that includes it fail.
