@@ -8,7 +8,7 @@
 import Foundation
 
 /// An ingredient line whose leading quantity, such as "2", "1½" or "2-3", has been located.
-nonisolated struct ParsedIngredient {
+struct ParsedIngredient {
   struct Amount {
     let value: Double
     let range: Range<String.Index>
@@ -65,7 +65,7 @@ nonisolated struct ParsedIngredient {
 }
 
 extension String {
-  nonisolated func parseIngredient() -> ParsedIngredient {
+  func parseIngredient() -> ParsedIngredient {
     let unparsed = ParsedIngredient(text: self, amounts: [], unit: nil, quantityUnitRange: nil)
     guard let match = IngredientPattern.line.firstMatch(in: self, range: NSRange(startIndex..., in: self)),
       let firstRange = Range(match.range(withName: "first"), in: self)
@@ -93,7 +93,7 @@ extension String {
   }
 }
 
-private nonisolated enum IngredientPattern {
+private enum IngredientPattern {
   static let units = [
     "ml", "cl", "dl", "l", "lit(?:er|re)s?",
     "tsps?", "teaspoons?", "tbsps?", "tablespoons?", "cups?", "tasses?",
@@ -113,7 +113,7 @@ private nonisolated enum IngredientPattern {
 }
 
 /// Numbers as people write them in recipes: "2", "1.5", "1,5", "1/2", "1 1/2", "½", "1½", "1,000".
-nonisolated enum Quantity {
+enum Quantity {
   static let fractions: [Character: Double] = [
     "½": 1 / 2, "⅓": 1 / 3, "⅔": 2 / 3, "¼": 1 / 4, "¾": 3 / 4,
     "⅕": 1 / 5, "⅖": 2 / 5, "⅗": 3 / 5, "⅘": 4 / 5, "⅙": 1 / 6, "⅚": 5 / 6,

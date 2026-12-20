@@ -26,7 +26,7 @@ struct AlarmData: Identifiable, Equatable {
   }
 }
 
-@Observable
+@MainActor @Observable
 final class TimerManager {
   typealias AlarmConfiguration = AlarmManager.AlarmConfiguration<CookingAlarmMetadata>
 
@@ -54,7 +54,7 @@ final class TimerManager {
       }
   }
 
-  @ObservationIgnored nonisolated private let alarmManager = AlarmManager.shared
+  @ObservationIgnored private let alarmManager = AlarmManager.shared
   @ObservationIgnored @Dependency(\.defaultDatabase) private var database
   @ObservationIgnored
   @FetchAll private var timers: [CookingTimer]
@@ -298,5 +298,5 @@ extension AlarmButton {
   }
 }
 
-private nonisolated let logger = Logger(
+private let logger = Logger(
   subsystem: "com.develiott.Recipes", category: "TimerManager")

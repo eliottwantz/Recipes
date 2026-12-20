@@ -8,7 +8,7 @@
 import Foundation
 import SQLiteData
 
-nonisolated struct RecipeDetails {
+struct RecipeDetails {
   var recipe: Recipe
   var ingredients: [RecipeIngredient]
   var instructions: [RecipeInstruction]
@@ -21,7 +21,7 @@ nonisolated struct RecipeDetails {
     )
   }
 
-  nonisolated struct FetchKeyRequest: SQLiteData.FetchKeyRequest {
+  struct FetchKeyRequest: SQLiteData.FetchKeyRequest {
     let recipeId: Recipe.ID
 
     func fetch(_ db: Database) throws -> RecipeDetails {

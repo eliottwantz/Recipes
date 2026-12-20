@@ -11,7 +11,7 @@ import UIKit
 import UniformTypeIdentifiers
 import os
 
-nonisolated enum ImageManager {
+enum ImageManager {
   static var sharedContainerURL: URL? {
     FileManager.default.containerURL(
       forSecurityApplicationGroupIdentifier: Constants.appGroupID
@@ -115,7 +115,7 @@ nonisolated enum ImageManager {
 }
 
 //private extension Logger {
-nonisolated private let logger = Logger(
+private let logger = Logger(
   subsystem: "com.develiott.Recipes",
   category: "SharedImageManager"
 )

@@ -170,23 +170,19 @@ struct RecipeEditFormView: View {
     }
   }
 
-  nonisolated private func loadPhotos(from items: [PhotosPickerItem]) async {
+  private func loadPhotos(from items: [PhotosPickerItem]) async {
     for item in items {
       if let data = try? await item.loadTransferable(type: Data.self) {
-        let newPhoto = await RecipePhoto(
+        let newPhoto = RecipePhoto(
           id: UUID(),
           recipeId: recipeDetails.recipe.id,
           position: recipeDetails.photos.count,
           photoData: data
         )
-        await MainActor.run {
-          recipeDetails.photos.append(newPhoto)
-        }
+        recipeDetails.photos.append(newPhoto)
       }
     }
-    await MainActor.run {
-      selectedPhotoItems = []
-    }
+    selectedPhotoItems = []
   }
 
   private func deleteIngredient(at offsets: IndexSet) {

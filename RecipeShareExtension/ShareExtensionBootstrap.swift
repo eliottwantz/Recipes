@@ -8,6 +8,7 @@
 import OSLog
 import SQLiteData
 
+@MainActor
 enum ShareExtensionBootstrap {
   private static let logger = Logger(subsystem: "RecipesShareExtension", category: "Bootstrap")
   private static var isConfigured = false

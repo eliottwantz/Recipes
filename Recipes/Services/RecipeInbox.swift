@@ -10,6 +10,7 @@ import SQLiteData
 import os
 
 /// Moves recipes sent by Muse from the server into the library.
+@MainActor
 final class RecipeInbox {
   static let shared = RecipeInbox()
 

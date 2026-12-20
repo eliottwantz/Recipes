@@ -3,7 +3,7 @@ import SQLiteData
 import SwiftUI
 
 @Table("recipes")
-nonisolated struct Recipe: Identifiable, Hashable, Sendable {
+struct Recipe: Identifiable, Hashable, Sendable {
   let id: UUID
   var name = ""
   var prepTimeMinutes: Int = 0
@@ -17,7 +17,7 @@ nonisolated struct Recipe: Identifiable, Hashable, Sendable {
 }
 
 @Table("recipe_ingredients")
-nonisolated struct RecipeIngredient: Identifiable, Hashable, Sendable {
+struct RecipeIngredient: Identifiable, Hashable, Sendable {
   let id: UUID
   var recipeId: Recipe.ID
   var position: Int = 0
@@ -25,7 +25,7 @@ nonisolated struct RecipeIngredient: Identifiable, Hashable, Sendable {
 }
 
 @Table("recipe_instructions")
-nonisolated struct RecipeInstruction: Identifiable, Hashable, Sendable {
+struct RecipeInstruction: Identifiable, Hashable, Sendable {
   let id: UUID
   var recipeId: Recipe.ID
   var position: Int = 0
@@ -33,7 +33,7 @@ nonisolated struct RecipeInstruction: Identifiable, Hashable, Sendable {
 }
 
 @Table("recipe_photos")
-nonisolated struct RecipePhoto: Identifiable, Hashable, Sendable {
+struct RecipePhoto: Identifiable, Hashable, Sendable {
   let id: UUID
   var recipeId: Recipe.ID
   var position: Int = 0
@@ -51,7 +51,7 @@ extension RecipePhoto {
 }
 
 @Table("cooking_timers")
-nonisolated struct CookingTimer: Identifiable, Hashable, Sendable {
+struct CookingTimer: Identifiable, Hashable, Sendable {
   let id: UUID
   var recipeId: Recipe.ID
   var recipeName: String = ""

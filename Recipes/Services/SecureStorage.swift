@@ -8,7 +8,7 @@
 import Foundation
 import Security
 
-nonisolated enum SecureStorage {
+enum SecureStorage {
   private static let service = Constants.bundleID
 
   enum Key: String {

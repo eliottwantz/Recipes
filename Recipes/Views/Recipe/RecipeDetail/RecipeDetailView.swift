@@ -131,7 +131,7 @@ struct RecipeDetailView: View {
     }
   }
 
-  nonisolated private func loadAndSavePhotos(from items: [PhotosPickerItem]) async {
+  private func loadAndSavePhotos(from items: [PhotosPickerItem]) async {
     for (index, item) in items.enumerated() {
       if let data = try? await item.loadTransferable(type: Data.self) {
         await MainActor.run {

@@ -7,7 +7,7 @@ import Dependencies
 import Foundation
 
 /// Client for the Worker in `worker/`, which holds recipes sent by Muse until the app saves them.
-nonisolated struct RecipesAPI: Sendable {
+struct RecipesAPI: Sendable {
   enum APIError: LocalizedError {
     case notConfigured
     case unauthorized
@@ -111,7 +111,7 @@ nonisolated struct RecipesAPI: Sendable {
 }
 
 extension Optional {
-  nonisolated fileprivate func orThrow(_ error: some Error) throws -> Wrapped {
+  fileprivate func orThrow(_ error: some Error) throws -> Wrapped {
     guard let self else { throw error }
     return self
   }

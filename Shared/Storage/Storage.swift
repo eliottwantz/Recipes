@@ -401,4 +401,4 @@ enum StorageError: LocalizedError {
   }
 }
 
-private nonisolated let logger = Logger(subsystem: "com.develiott.Recipes", category: "Storage")
+private let logger = Logger(subsystem: "com.develiott.Recipes", category: "Storage")

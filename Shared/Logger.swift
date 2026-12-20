@@ -8,5 +8,5 @@
 import os
 
 extension Logger {
-  nonisolated static let ui = Logger(subsystem: Constants.bundleID, category: "UI")
+  static let ui = Logger(subsystem: Constants.bundleID, category: "UI")
 }

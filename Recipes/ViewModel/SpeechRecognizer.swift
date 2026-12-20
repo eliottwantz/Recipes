@@ -10,7 +10,7 @@ import Foundation
 import Speech
 import SwiftUI
 
-@Observable
+@MainActor @Observable
 final class SpeechRecognizer {
   // MARK: - State
 

@@ -3,3 +3,13 @@
 // Everything that identifies an installed app derives from APP_BUNDLE_ID, which
 // Debug.xcconfig and Release.xcconfig set, so both can be installed side by side.
 APP_GROUP_ID = group.$(APP_BUNDLE_ID)
+
+// Swift 6 with complete concurrency checking. Code is nonisolated unless marked otherwise, and
+// nonisolated async functions run on their caller's actor unless marked @concurrent.
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated
+SWIFT_APPROACHABLE_CONCURRENCY = YES
+SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES
+SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES = YES
+SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES

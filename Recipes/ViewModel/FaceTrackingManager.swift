@@ -11,7 +11,7 @@ import SwiftUI
 
 /// Manages face tracking for hands-free gesture recognition using ARKit.
 /// Detects left and right eye winks to trigger navigation actions.
-@Observable
+@MainActor @Observable
 final class FaceTrackingManager: NSObject {
   enum FaceTrackingEvent {
     case leftEyeWink
@@ -77,7 +77,7 @@ final class FaceTrackingManager: NSObject {
 
 // MARK: - ARSessionDelegate
 extension FaceTrackingManager: ARSessionDelegate {
-  nonisolated func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) {
+  func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) {
     guard let faceAnchor = anchors.compactMap({ $0 as? ARFaceAnchor }).first else {
       return
     }
@@ -98,7 +98,7 @@ extension FaceTrackingManager: ARSessionDelegate {
     }
   }
 
-  nonisolated func session(_ session: ARSession, didFailWithError error: Error) {
+  func session(_ session: ARSession, didFailWithError error: Error) {
     print("❌ ARSession failed: \(error.localizedDescription)")
     Task { @MainActor in
       self.stopTracking()

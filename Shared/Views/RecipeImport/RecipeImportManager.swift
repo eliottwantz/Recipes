@@ -10,7 +10,7 @@ import Foundation
 import SQLiteData
 import UIKit
 
-nonisolated struct RecipeImportManager {
+struct RecipeImportManager {
   @discardableResult
   @concurrent
   func importRecipe(from url: URL) async throws -> RecipeDetails {

@@ -8,7 +8,7 @@
 import SwiftUI
 
 /// Manages toast notifications that appear from the top of the screen
-@Observable
+@MainActor @Observable
 final class ToastManager {
   static let shared = ToastManager()
 

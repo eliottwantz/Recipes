@@ -11,17 +11,17 @@ import Speech
 
 /// Manages AVAudioEngine on a dedicated background thread to avoid MainActor dispatch issues
 /// This class is intentionally not MainActor-isolated to allow audio operations on background threads
-nonisolated final class AudioEngineController: @unchecked Sendable {
-  private nonisolated(unsafe) let engine: AVAudioEngine
+final class AudioEngineController: @unchecked Sendable {
+  private let engine: AVAudioEngine
   private let converter: AVAudioConverter?
 
-  private nonisolated init(engine: AVAudioEngine, converter: AVAudioConverter?) {
+  private init(engine: AVAudioEngine, converter: AVAudioConverter?) {
     self.engine = engine
     self.converter = converter
   }
 
   /// Start the audio engine on a background thread
-  nonisolated static func start(
+  static func start(
     analyzerFormat: AVAudioFormat,
     continuation: AsyncStream<AnalyzerInput>.Continuation
   ) throws -> AudioEngineController {
@@ -54,12 +54,12 @@ nonisolated final class AudioEngineController: @unchecked Sendable {
   }
 
   /// Stop the audio engine
-  nonisolated func stop() async {
+  func stop() async {
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()
   }
 
-  private nonisolated static func processAudioBuffer(
+  private static func processAudioBuffer(
     _ buffer: AVAudioPCMBuffer,
     converter: AVAudioConverter?,
     targetFormat: AVAudioFormat,

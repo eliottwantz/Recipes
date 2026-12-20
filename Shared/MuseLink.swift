@@ -8,7 +8,7 @@ import UIKit
 
 /// Hands a link over to Muse. Muse has no documented way to prefill a message, so the request is
 /// copied and the user's extraction thread is opened for them to paste it into.
-nonisolated enum MuseLink {
+enum MuseLink {
   private static let threadKey = "museThreadURL"
   private static var defaults: UserDefaults? { UserDefaults(suiteName: Constants.appGroupID) }
 

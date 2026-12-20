@@ -7,7 +7,7 @@
 
 import Foundation
 
-nonisolated struct DetectedTime {
+struct DetectedTime {
   let range: Range<String.Index>
   let totalSeconds: Int
 
@@ -19,7 +19,7 @@ nonisolated struct DetectedTime {
 extension String {
   /// Finds durations to offer as timers, in English and French: "5 minutes", "1 h 30",
   /// "one hour and 10 minutes". For a range such as "5-7 minutes", it is the shortest one.
-  nonisolated func detectTimes() -> [DetectedTime] {
+  func detectTimes() -> [DetectedTime] {
     TimePattern.duration.matches(in: self, range: NSRange(startIndex..., in: self))
       .compactMap { match in
         func text(_ group: String) -> String? {
@@ -49,7 +49,7 @@ extension String {
   }
 }
 
-private nonisolated enum TimePattern {
+private enum TimePattern {
   private static let ones: [String: Double] = [
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
     "nine": 9,

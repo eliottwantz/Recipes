@@ -125,30 +125,21 @@ struct ShareExtensionScreen: View {
       .flatMap { $0.attachments ?? [] }
 
     // Safari provides the loaded page, other apps a link, and some only text containing a link.
-    for provider in providers
-    where provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) {
-      let item = try await loadItem(
-        forTypeIdentifier: UTType.propertyList.identifier, from: provider)
-      if let page = SharedPage(item: item) { return page }
+    if let page = try await firstItem(of: .propertyList, in: providers, as: SharedPage.init(item:)) {
+      return page
     }
-    for provider in providers
-    where provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-      let item = try await loadItem(forTypeIdentifier: UTType.url.identifier, from: provider)
-      if let url = item as? URL, url.scheme?.hasPrefix("http") == true {
-        return SharedPage(html: nil, url: url)
-      }
+    let link = try await firstItem(of: .url, in: providers) { item in
+      (item as? URL).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil }
     }
-    for provider in providers
-    where provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-      let item = try await loadItem(forTypeIdentifier: UTType.plainText.identifier, from: provider)
-      if let text = item as? String, let url = Self.firstLink(in: text) {
-        return SharedPage(html: nil, url: url)
-      }
+    if let link { return SharedPage(html: nil, url: link) }
+    let linkInText = try await firstItem(of: .plainText, in: providers) { item in
+      (item as? String).flatMap(Self.firstLink(in:))
     }
+    if let linkInText { return SharedPage(html: nil, url: linkInText) }
     throw ShareImportFailure.invalidURL
   }
 
-  private static func firstLink(in text: String) -> URL? {
+  nonisolated private static func firstLink(in text: String) -> URL? {
     let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
     return detector?
       .matches(in: text, range: NSRange(text.startIndex..., in: text))
@@ -156,21 +147,26 @@ struct ShareExtensionScreen: View {
       .first { $0.scheme?.hasPrefix("http") == true }
   }
 
-  private func loadItem(
-    forTypeIdentifier typeIdentifier: String,
-    from provider: NSItemProvider
-  ) async throws -> Any {
-    try await withCheckedThrowingContinuation { continuation in
-      provider.loadItem(forTypeIdentifier: typeIdentifier, options: nil) { item, error in
-        if let error {
-          continuation.resume(throwing: ShareImportFailure.itemProvider(error))
-        } else if let item {
-          continuation.resume(returning: item)
-        } else {
-          continuation.resume(throwing: ShareImportFailure.emptyPayload)
+  private func firstItem<Value: Sendable>(
+    of type: UTType,
+    in providers: [NSItemProvider],
+    as convert: @escaping @Sendable (any NSSecureCoding) -> Value?
+  ) async throws -> Value? {
+    for provider in providers where provider.hasItemConformingToTypeIdentifier(type.identifier) {
+      let value: Value? = try await withCheckedThrowingContinuation { continuation in
+        provider.loadItem(forTypeIdentifier: type.identifier) { item, error in
+          if let error {
+            continuation.resume(throwing: ShareImportFailure.itemProvider(error))
+          } else if let item {
+            continuation.resume(returning: convert(item))
+          } else {
+            continuation.resume(throwing: ShareImportFailure.emptyPayload)
+          }
         }
       }
+      if let value { return value }
     }
+    return nil
   }
 
   private func cancel() {
@@ -210,7 +206,7 @@ struct ShareExtensionScreen: View {
 
 }
 
-private struct SharedPage {
+private struct SharedPage: Sendable {
   let html: String?
   let url: URL?
 }

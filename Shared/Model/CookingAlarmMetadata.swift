@@ -11,7 +11,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import os
 
-nonisolated struct CookingAlarmMetadata: AlarmMetadata {
+struct CookingAlarmMetadata: AlarmMetadata {
   let alarmID: UUID
   let recipeID: UUID
   let recipeName: String

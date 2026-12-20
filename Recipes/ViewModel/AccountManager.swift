@@ -9,7 +9,7 @@ import UserNotifications
 import os
 
 /// The signed-in session, and this device's registration for push notifications.
-@Observable
+@MainActor @Observable
 final class AccountManager {
   static let shared = AccountManager()
 

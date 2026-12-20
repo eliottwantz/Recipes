@@ -11,7 +11,7 @@ import SwiftUI
 import SwiftUINavigation
 import os
 
-@Observable
+@MainActor @Observable
 public final class AppRouter {
   static let shared = AppRouter()
 
