@@ -39,10 +39,15 @@ enum Storage {
     sharedDefaults?.set(true, forKey: extensionChangesKey)
   }
 
-  /// A sync engine only looks for changes made by other processes when it starts.
-  static func sendChangesFromExtension() async {
+  /// Nothing notices changes made by another process by itself: queries have to be told, and a
+  /// sync engine only looks for them when it starts.
+  static func handleChangesFromExtension() async {
     guard let sharedDefaults, sharedDefaults.bool(forKey: extensionChangesKey) else { return }
     sharedDefaults.removeObject(forKey: extensionChangesKey)
+    @Dependency(\.defaultDatabase) var database
+    await withErrorReporting {
+      try await database.write { try $0.notifyChanges(in: .fullDatabase) }
+    }
     #if !targetEnvironment(simulator)
       @Dependency(\.defaultSyncEngine) var syncEngine
       syncEngine.stop()
@@ -91,6 +96,9 @@ enum Storage {
     var migrator = DatabaseMigrator()
     // Nothing has shipped yet, so change these tables directly. Once the iCloud schema is in
     // Production, add a new migration for every change instead.
+    //
+    // iCloud can deliver rows without some of their fields, which then get these defaults. Each one
+    // has to be readable: a single row that isn't makes every query that includes it fail.
     migrator.registerMigration("Create tables") { db in
       try #sql(
         """
@@ -109,8 +117,8 @@ enum Storage {
           "cookTimeMinutes" INTEGER NOT NULL ON CONFLICT REPLACE DEFAULT 0,
           "nutrition" TEXT,
           "notes" TEXT,
-          "createdAt" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-          "updatedAt" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+          "createdAt" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+          "updatedAt" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
         ) STRICT
         """
       ).execute(db)

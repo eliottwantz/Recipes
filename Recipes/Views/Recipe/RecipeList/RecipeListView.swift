@@ -8,16 +8,39 @@
 import SQLiteData
 import SwiftUI
 
+struct RecipeOrder: Equatable {
+  enum Key {
+    case name, createdAt
+  }
+
+  var key = Key.name
+  var isAscending = true
+}
+
 struct RecipeListView: View {
-  let recipes: [Recipe]
-  let isSearching: Bool
-  @Binding var selection: Set<Recipe.ID>
+  /// Follows the database by itself, so nothing has to reload it.
+  @FetchAll private var recipes: [Recipe]
+  private let isSearching: Bool
+  @Binding private var selection: Set<Recipe.ID>
 
   @Dependency(\.defaultDatabase) private var database
   @State private var confirmsDeletion = false
   @State private var recipeToDelete: Recipe?
   @State private var recipeToEdit: RecipeDetails?
   @State private var errorMessage: String?
+
+  init(searchText: String, order: RecipeOrder, selection: Binding<Set<Recipe.ID>>) {
+    isSearching = !searchText.isEmpty
+    _selection = selection
+    let query = Recipe.matching(searchText)
+    _recipes =
+      switch (order.key, order.isAscending) {
+      case (.name, true): FetchAll(query.order { $0.name.collate(.nocase).asc() })
+      case (.name, false): FetchAll(query.order { $0.name.collate(.nocase).desc() })
+      case (.createdAt, true): FetchAll(query.order { $0.createdAt.asc() })
+      case (.createdAt, false): FetchAll(query.order { $0.createdAt.desc() })
+      }
+  }
 
   var body: some View {
     List(selection: $selection) {
@@ -40,7 +63,7 @@ struct RecipeListView: View {
     .listStyle(.plain)
     .animation(.spring(response: 0.35, dampingFraction: 0.55), value: recipes)
     .overlay {
-      if recipes.isEmpty {
+      if recipes.isEmpty, $recipes.loadError == nil {
         if isSearching {
           ContentUnavailableView.search
         } else {
@@ -60,6 +83,9 @@ struct RecipeListView: View {
     }
     .sheet(item: $recipeToEdit) { RecipeEditScreen(recipeDetails: $0) }
     .errorAlert("Something went wrong", message: $errorMessage)
+    .onChange(of: $recipes.loadError?.localizedDescription, initial: true) { _, message in
+      if let message { errorMessage = message }
+    }
   }
 
   private func delete(_ recipe: Recipe) {
@@ -86,9 +112,8 @@ struct RecipeListView: View {
 #if DEBUG
   #Preview(traits: .sampleData) {
     @Previewable @State var selection = Set<Recipe.ID>()
-    @Previewable @FetchAll var recipes: [Recipe]
     NavigationStack {
-      RecipeListView(recipes: recipes, isSearching: false, selection: $selection)
+      RecipeListView(searchText: "", order: RecipeOrder(), selection: $selection)
     }
   }
 #endif

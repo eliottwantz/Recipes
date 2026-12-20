@@ -10,19 +10,10 @@ import SwiftUI
 import SwiftUINavigation
 
 struct RecipeListScreen: View {
-  private enum SortKey {
-    case name, createdAt
-  }
-
-  @Environment(\.scenePhase) private var scenePhase
   @Dependency(\.defaultDatabase) private var database
 
-  @FetchAll(Recipe.order(by: \.name), animation: .default)
-  private var recipes
-
   @State private var searchText = ""
-  @State private var sortKey = SortKey.name
-  @State private var isAscending = true
+  @State private var order = RecipeOrder()
 
   @State private var editMode = EditMode.inactive
   @State private var selection = Set<Recipe.ID>()
@@ -33,7 +24,7 @@ struct RecipeListScreen: View {
     @Bindable var appRouter = AppRouter.shared
 
     NavigationStack(path: $appRouter.path) {
-      RecipeListView(recipes: recipes, isSearching: !searchText.isEmpty, selection: $selection)
+      RecipeListView(searchText: searchText, order: order, selection: $selection)
         .navigationDestination(for: AppRouter.Route.self) { route in
           switch route {
           case .recipe(let id): RecipeDetailScreen(recipeId: id)
@@ -42,7 +33,6 @@ struct RecipeListScreen: View {
         .navigationTitle("All recipes")
         .toolbarTitleDisplayMode(.inlineLarge)
         .searchable(text: $searchText)
-        .task(id: "\(searchText)/\(sortKey)/\(isAscending)") { await load() }
         .environment(\.editMode, $editMode)
         .toolbar {
           ToolbarItemGroup(placement: .primaryAction) {
@@ -58,11 +48,6 @@ struct RecipeListScreen: View {
         .sheet(isPresented: $appRouter.destination.ingredientFinder) { IngredientFinderScreen() }
         .sheet(isPresented: $appRouter.destination.settings) { SettingsScreen() }
         .errorAlert("The recipes could not be deleted", message: $errorMessage)
-        .onChange(of: scenePhase) { _, phase in
-          // The share extension's changes aren't observed, because it is another process.
-          guard phase == .active else { return }
-          Task { await load() }
-        }
     }
   }
 
@@ -101,13 +86,13 @@ struct RecipeListScreen: View {
   }
 
   /// Choosing the current order again reverses it.
-  private func sortButton(_ title: LocalizedStringKey, key: SortKey) -> some View {
+  private func sortButton(_ title: LocalizedStringKey, key: RecipeOrder.Key) -> some View {
     Button {
-      if sortKey == key { isAscending.toggle() }
-      sortKey = key
+      if order.key == key { order.isAscending.toggle() }
+      order.key = key
     } label: {
-      if sortKey == key {
-        Label(title, systemImage: isAscending ? "chevron.up" : "chevron.down")
+      if order.key == key {
+        Label(title, systemImage: order.isAscending ? "chevron.up" : "chevron.down")
       } else {
         Text(title)
       }
@@ -145,20 +130,6 @@ struct RecipeListScreen: View {
         withAnimation { editMode = .inactive }
       } catch {
         errorMessage = error.localizedDescription
-      }
-    }
-  }
-
-  // MARK: - Loading
-
-  private func load() async {
-    let query = Recipe.matching(searchText)
-    _ = await withErrorReporting {
-      switch (sortKey, isAscending) {
-      case (.name, true): try await $recipes.load(query.order { $0.name.collate(.nocase).asc() })
-      case (.name, false): try await $recipes.load(query.order { $0.name.collate(.nocase).desc() })
-      case (.createdAt, true): try await $recipes.load(query.order { $0.createdAt.asc() })
-      case (.createdAt, false): try await $recipes.load(query.order { $0.createdAt.desc() })
       }
     }
   }

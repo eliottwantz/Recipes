@@ -48,7 +48,7 @@ struct RecipesApp: App {
     .onChange(of: scenePhase, initial: true) { _, phase in
       guard phase == .active, storageError == nil, !isTesting else { return }
       Task {
-        await Storage.sendChangesFromExtension()
+        await Storage.handleChangesFromExtension()
         await RecipeInbox.shared.importPending()
       }
     }

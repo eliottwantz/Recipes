@@ -68,6 +68,23 @@ struct StorageTests {
     #expect(try changes() == before + 2)
   }
 
+  /// iCloud can deliver rows without some of their fields.
+  @Test func readsRowsMadeOfDefaults() throws {
+    let id = UUID()
+    let recipeId = id.uuidString.lowercased()
+    try database.write { db in
+      try db.execute(sql: "INSERT INTO recipes (id) VALUES (?)", arguments: [recipeId])
+      for table in ["recipe_ingredients", "recipe_instructions", "recipe_photos"] {
+        try db.execute(sql: "INSERT INTO \(table) (recipeId) VALUES (?)", arguments: [recipeId])
+      }
+    }
+    let details = try #require(try fetch(id))
+    #expect(abs(details.recipe.createdAt.timeIntervalSinceNow) < 60)
+    #expect(details.ingredients.count == 1)
+    #expect(details.instructions.count == 1)
+    #expect(details.photos.count == 1)
+  }
+
   @Test func dropsEmptyRowsAndNumbersTheRest() throws {
     var details = RecipeDetails.empty
     details.recipe.name = "  Soup "
