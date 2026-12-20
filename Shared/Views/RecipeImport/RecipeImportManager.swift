@@ -57,7 +57,12 @@ nonisolated struct RecipeImportManager {
   }
 
   func extractRecipe(from html: String, sourceURL: URL? = nil) async throws -> RecipeDetails {
-    let json = try extractRecipeJSON(from: html)
+    try await extractRecipe(from: extractRecipeJSON(from: html), sourceURL: sourceURL)
+  }
+
+  /// Builds a recipe from a decoded schema.org `Recipe` object.
+  func extractRecipe(from json: [String: Any], sourceURL: URL? = nil) async throws -> RecipeDetails
+  {
     guard var name = json["name"] as? String else {
       throw ImportError.missingRequiredField("name")
     }
@@ -67,7 +72,10 @@ nonisolated struct RecipeImportManager {
     let ingredients = parseIngredients(json["recipeIngredient"], recipeId: recipeId)
     let instructions = parseInstructions(json["recipeInstructions"], recipeId: recipeId)
     let prepMinutes = parseDuration(json["prepTime"])
-    let cookMinutes = parseDuration(json["cookTime"])
+    // Without a cooking time, show whatever the total leaves after preparation.
+    let cookMinutes =
+      parseDuration(json["cookTime"])
+      ?? parseDuration(json["totalTime"]).map { max(0, $0 - (prepMinutes ?? 0)) }
     let servings = parseServings(json["recipeYield"])
     let website = sourceURL?.absoluteString
     let nutrition = parseNutrition(json["nutrition"])

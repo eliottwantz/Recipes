@@ -91,7 +91,7 @@ public final class AppRouter {
 
     logger.info("🚧 Handling deep link URL: \(url.absoluteString)")
 
-    // Expected format: com.develiott.recipes://recipe/{recipeID}?step={instructionStep}
+    // Expected format: recipes://recipe/{recipeID}?step={instructionStep}
     guard url.host == "recipe" else { return false }
 
     let pathComponents = url.pathComponents.filter { $0 != "/" }

@@ -9,6 +9,9 @@ import SwiftUI
 
 @main
 struct RecipesApp: App {
+  @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
+  @Environment(\.scenePhase) private var scenePhase
+
   init() {
     Storage.configure()
     Task.detached {
@@ -22,6 +25,10 @@ struct RecipesApp: App {
         .onOpenURL { url in
           AppRouter.shared.handleDeepLink(url)
         }
+    }
+    .onChange(of: scenePhase, initial: true) { _, phase in
+      guard phase == .active else { return }
+      Task { await RecipeInbox.shared.importPending() }
     }
   }
 }

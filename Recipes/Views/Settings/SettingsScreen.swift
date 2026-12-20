@@ -5,81 +5,203 @@
 //  Created by Eliott on 2025-01-14.
 //
 
+import AuthenticationServices
 import SwiftUI
 
 struct SettingsScreen: View {
-  @State private var apiKey: String = ""
-  @State private var hasStoredKey: Bool = false
-  @State private var showSavedConfirmation: Bool = false
+  @Environment(\.colorScheme) private var colorScheme
+
+  private let account = AccountManager.shared
+
+  @State private var hasMuseKey: Bool?
+  @State private var newMuseKey: String?
+  @State private var threadText = MuseLink.thread?.absoluteString ?? ""
+  @State private var confirmsNewKey = false
+  @State private var confirmsAccountDeletion = false
+  @State private var isWorking = false
+  @State private var errorMessage: String?
 
   var body: some View {
     NavigationStack {
       Form {
-        Section {
-          if hasStoredKey {
-            HStack {
-              Label("API key configured", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-              Spacer()
-              Button("Clear", role: .destructive) {
-                clearAPIKey()
-              }
-              .buttonStyle(.borderless)
-            }
-          } else {
-            SecureField("Enter API Key", text: $apiKey)
-              .textContentType(.password)
-              .autocorrectionDisabled()
-              .textInputAutocapitalization(.never)
-          }
-        } header: {
-          Text("Social Media Import")
-        } footer: {
-          Text("Required to import recipes from YouTube, Instagram, or TikTok videos.")
-        }
-
-        if !hasStoredKey && !apiKey.isEmpty {
-          Section {
-            Button("Save API Key") {
-              saveAPIKey()
-            }
-            .frame(maxWidth: .infinity)
-          }
+        if account.isSignedIn {
+          museKeySection
+          museThreadSection
+          accountSection
+        } else {
+          signInSection
         }
       }
       .navigationTitle("Settings")
-      .onAppear {
-        checkForStoredKey()
+      .disabled(isWorking)
+      .task(id: account.isSignedIn) {
+        newMuseKey = nil
+        hasMuseKey = nil
+        guard account.isSignedIn else { return }
+        hasMuseKey = try? await account.api.hasMuseKey()
       }
-      .sensoryFeedback(.success, trigger: showSavedConfirmation)
+      .alert(
+        "Something went wrong",
+        isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+      ) {
+        Button("OK") {}
+      } message: {
+        Text(errorMessage ?? "")
+      }
     }
   }
 
-  private func checkForStoredKey() {
-    hasStoredKey = SecureStorage.hasValue(for: .videoRecipeAPIKey)
-  }
-
-  private func saveAPIKey() {
-    guard !apiKey.isEmpty else { return }
-
-    do {
-      try SecureStorage.save(apiKey, for: .videoRecipeAPIKey)
-      apiKey = ""
-      hasStoredKey = true
-      showSavedConfirmation = true
-    } catch {
-      // Handle error - could show an alert
+  private var signInSection: some View {
+    Section {
+      SignInWithAppleButton(.signIn) { request in
+        request.requestedScopes = []
+      } onCompletion: { result in
+        signIn(with: result)
+      }
+      .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+      .frame(height: 48)
+      .listRowInsets(EdgeInsets())
+      .listRowBackground(Color.clear)
+    } header: {
+      Text("Import with Muse")
+    } footer: {
+      Text("Sign in to let Muse add recipes to your library.")
     }
   }
 
-  private func clearAPIKey() {
-    do {
-      try SecureStorage.delete(.videoRecipeAPIKey)
-      hasStoredKey = false
-      apiKey = ""
-    } catch {
-      // Handle error - could show an alert
+  private var museKeySection: some View {
+    Section {
+      if let url = Constants.apiURL?.appending(path: "mcp").absoluteString {
+        LabeledContent("Server") {
+          CopyButton(text: url) { Text(verbatim: url) }
+        }
+      }
+      if let newMuseKey {
+        LabeledContent("Key") {
+          CopyButton(text: newMuseKey, isSecret: true) {
+            Text(verbatim: newMuseKey).lineLimit(1).truncationMode(.middle)
+          }
+        }
+      } else if let hasMuseKey {
+        Button(hasMuseKey ? "Replace key" : "Create key") {
+          if hasMuseKey { confirmsNewKey = true } else { createKey() }
+        }
+        .confirmationDialog(
+          "Muse will stop working until you give it the new key.",
+          isPresented: $confirmsNewKey,
+          titleVisibility: .visible
+        ) {
+          Button("Replace key", role: .destructive, action: createKey)
+        }
+      }
+    } header: {
+      Text("Import with Muse")
+    } footer: {
+      if newMuseKey != nil {
+        Text("Copy this key now. It won't be shown again.")
+      } else {
+        Text("Muse uses this key to add recipes. It can't read your library.")
+      }
     }
+  }
+
+  private var museThreadSection: some View {
+    Section {
+      TextField("https://muse.ai/thread/…", text: $threadText)
+        .keyboardType(.URL)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .onChange(of: threadText) { _, text in
+          MuseLink.thread = MuseLink.validThread(text)
+        }
+    } header: {
+      Text("Recipe thread")
+    } footer: {
+      if threadText.isEmpty || MuseLink.validThread(threadText) != nil {
+        Text("Sharing a link without recipe data opens this Muse thread.")
+      } else {
+        Text("This isn't a muse.ai link.").foregroundStyle(.red)
+      }
+    }
+  }
+
+  private var accountSection: some View {
+    Section {
+      Button("Sign Out") {
+        perform { try await account.signOut() }
+      }
+      Button("Delete Account", role: .destructive) {
+        confirmsAccountDeletion = true
+      }
+      .confirmationDialog(
+        "This deletes your account and any recipes still waiting to be imported. Your library is kept.",
+        isPresented: $confirmsAccountDeletion,
+        titleVisibility: .visible
+      ) {
+        Button("Delete Account", role: .destructive) {
+          perform { try await account.deleteAccount() }
+        }
+      }
+    } header: {
+      Text("Account")
+    }
+  }
+
+  private func signIn(with result: Result<ASAuthorization, any Error>) {
+    switch result {
+    case .success(let authorization):
+      guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+        let identityToken = credential.identityToken
+      else { return }
+      perform { try await account.signIn(identityToken: identityToken) }
+    case .failure(ASAuthorizationError.canceled):
+      break
+    case .failure(let error):
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  private func createKey() {
+    perform {
+      newMuseKey = try await account.api.createMuseKey()
+      hasMuseKey = true
+    }
+  }
+
+  private func perform(_ action: @escaping () async throws -> Void) {
+    isWorking = true
+    Task {
+      do {
+        try await action()
+      } catch {
+        errorMessage = error.localizedDescription
+      }
+      isWorking = false
+    }
+  }
+}
+
+private struct CopyButton<Content: View>: View {
+  let text: String
+  var isSecret = false
+  @ViewBuilder let content: Content
+  @State private var copies = 0
+
+  var body: some View {
+    Button {
+      UIPasteboard.general.setItems(
+        [[UIPasteboard.typeAutomatic: text]],
+        options: isSecret ? [.expirationDate: Date.now.addingTimeInterval(600)] : [:])
+      copies += 1
+    } label: {
+      HStack {
+        content
+        Image(systemName: copies > 0 ? "checkmark" : "doc.on.doc")
+          .contentTransition(.symbolEffect(.replace))
+      }
+    }
+    .accessibilityLabel("Copy")
+    .sensoryFeedback(.success, trigger: copies)
   }
 }
 

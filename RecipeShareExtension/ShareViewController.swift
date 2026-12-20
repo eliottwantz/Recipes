@@ -16,7 +16,9 @@ final class ShareViewController: UIViewController {
 
     view.backgroundColor = .systemBackground
     guard let context = extensionContext else { return }
-    let rootView = ShareExtensionScreen(context: context)
+    let rootView = ShareExtensionScreen(context: context) { [weak self] url in
+      self?.open(url)
+    }
 
     let hostingController = UIHostingController(rootView: rootView)
     hostingController.view.translatesAutoresizingMaskIntoConstraints = false
@@ -32,6 +34,19 @@ final class ShareViewController: UIViewController {
     hostingController.didMove(toParent: self)
 
     self.isModalInPresentation = true
+  }
+
+  /// Share extensions cannot use `NSExtensionContext.open`, so this asks the hosting application
+  /// object, which is at the end of the responder chain.
+  private func open(_ url: URL) {
+    var responder: UIResponder? = self
+    while let current = responder {
+      if let application = current as? UIApplication {
+        application.open(url)
+        return
+      }
+      responder = current.next
+    }
   }
 
   override func viewWillTransition(

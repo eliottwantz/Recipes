@@ -1,0 +1,202 @@
+import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { env as testEnv } from "cloudflare:workers";
+import { exportJWK, exportPKCS8, generateKeyPair, SignJWT } from "jose";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import worker from "../src/index.ts";
+import type { PushEnv } from "../src/push.ts";
+
+const env = { ...testEnv } as unknown as PushEnv;
+const apple = await generateKeyPair("RS256");
+const deviceToken = "ab".repeat(32);
+
+const recipe = {
+  "@context": "https://schema.org",
+  "@type": "Recipe",
+  name: "Roasted Chestnuts",
+  url: "https://www.youtube.com/watch?v=mOhLiYJCwss",
+  recipeIngredient: ["Fresh chestnuts", "Salt"],
+  recipeInstructions: [{ "@type": "HowToStep", text: "Roast them." }, "Eat."],
+  cookTime: "PT40M",
+};
+
+let pushes: { url: string; headers: Headers; body: any }[] = [];
+let pushReply = () => new Response(null, { status: 200 });
+
+beforeAll(async () => {
+  env.APNS_PRIVATE_KEY = await exportPKCS8((await generateKeyPair("ES256", { extractable: true })).privateKey);
+  const jwk = { ...(await exportJWK(apple.publicKey)), kid: "apple", alg: "RS256", use: "sig" };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const request = new Request(input as RequestInfo, init as RequestInit);
+    if (request.url === "https://appleid.apple.com/auth/keys") return Response.json({ keys: [jwk] });
+    if (new URL(request.url).hostname.endsWith("push.apple.com")) {
+      pushes.push({ url: request.url, headers: request.headers, body: await request.json() });
+      return pushReply();
+    }
+    throw new Error(`Unexpected request to ${request.url}`);
+  });
+});
+
+afterEach(() => {
+  pushes = [];
+  pushReply = () => new Response(null, { status: 200 });
+});
+
+async function call(method: string, path: string, token?: string, body?: unknown, headers = {}) {
+  const ctx = createExecutionContext();
+  const response = await worker.fetch(
+    new Request(`https://recipes.example${path}`, {
+      method,
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        "Content-Type": "application/json",
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }) as any,
+    env,
+    ctx,
+  );
+  const text = await response.text();
+  await waitOnExecutionContext(ctx);
+  return { status: response.status, text, json: () => JSON.parse(text) };
+}
+
+const identity = (sub: string, audience = "com.develiott.Recipes") =>
+  new SignJWT()
+    .setProtectedHeader({ alg: "RS256", kid: "apple" })
+    .setIssuer("https://appleid.apple.com")
+    .setAudience(audience)
+    .setSubject(sub)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(apple.privateKey);
+
+async function signIn(sub = crypto.randomUUID()) {
+  const app = (await call("POST", "/v1/sessions", undefined, { identityToken: await identity(sub) })).json().token;
+  const mcp = (await call("POST", "/v1/mcp-key", app)).json().key;
+  return { app, mcp, sub };
+}
+
+async function rpc(key: string, method: string, params: unknown = {}) {
+  const response = await call("POST", "/mcp", key, { jsonrpc: "2.0", id: 1, method, params }, {
+    Accept: "application/json, text/event-stream",
+  });
+  const data = response.text.match(/^data: (.*)$/m)?.[1] ?? response.text;
+  return { status: response.status, body: JSON.parse(data) };
+}
+
+const create = async (key: string, args: unknown) =>
+  (await rpc(key, "tools/call", { name: "create_recipe", arguments: args })).body;
+
+const inbox = async (token: string) => (await call("GET", "/v1/inbox", token)).json().items;
+
+test("a recipe goes from Muse to the app and is deleted once acknowledged", async () => {
+  const user = await signIn();
+  await call("PUT", "/v1/device", user.app, { token: deviceToken, environment: "sandbox" });
+
+  const tools = (await rpc(user.mcp, "tools/list")).body.result.tools;
+  expect(tools.map((tool: any) => tool.name)).toEqual(["create_recipe"]);
+
+  const result = (await create(user.mcp, recipe)).result;
+  expect(result.structuredContent.status).toBe("queued");
+  const id = result.structuredContent.id;
+
+  expect(pushes).toHaveLength(1);
+  expect(pushes[0]!.url).toBe(`https://api.sandbox.push.apple.com/3/device/${deviceToken}`);
+  expect(pushes[0]!.headers.get("apns-topic")).toBe("com.develiott.Recipes");
+  expect(pushes[0]!.body).toMatchObject({ inboxId: id, aps: { alert: { body: recipe.name } } });
+
+  expect(await inbox(user.app)).toEqual([{ id, recipe }]);
+  expect((await call("DELETE", `/v1/inbox/${id}`, user.app)).status).toBe(204);
+  expect(await inbox(user.app)).toEqual([]);
+});
+
+test("the same link is only queued once", async () => {
+  const user = await signIn();
+  const first = (await create(user.mcp, recipe)).result.structuredContent;
+  const second = (await create(user.mcp, recipe)).result.structuredContent;
+  expect(second).toEqual({ id: first.id, status: "already_queued" });
+  expect(await inbox(user.app)).toHaveLength(1);
+});
+
+test("invalid recipes are refused with an explanation", async () => {
+  const user = await signIn();
+  const message = JSON.stringify(await create(user.mcp, { ...recipe, recipeIngredient: [], cookTime: "40 min" }));
+  expect(message).toContain("At least one ingredient is required");
+  expect(message).toContain("ISO 8601");
+  expect(await inbox(user.app)).toEqual([]);
+});
+
+test("users cannot see or delete each other's recipes", async () => {
+  const [alice, bob] = [await signIn(), await signIn()];
+  const { id } = (await create(alice.mcp, recipe)).result.structuredContent;
+  expect(await inbox(bob.app)).toEqual([]);
+  await call("DELETE", `/v1/inbox/${id}`, bob.app);
+  expect(await inbox(alice.app)).toHaveLength(1);
+});
+
+test("each kind of token only works on its own side", async () => {
+  const user = await signIn();
+  expect((await call("GET", "/v1/inbox", user.mcp)).status).toBe(401);
+  expect((await call("POST", "/mcp", user.app, {})).status).toBe(401);
+  expect((await call("POST", "/mcp", undefined, {})).status).toBe(401);
+  expect((await call("GET", "/v1/inbox")).status).toBe(401);
+});
+
+test("a new Muse key replaces the old one", async () => {
+  const user = await signIn();
+  const replacement = (await call("POST", "/v1/mcp-key", user.app)).json().key;
+  expect((await call("POST", "/mcp", user.mcp, {})).status).toBe(401);
+  expect((await rpc(replacement, "tools/list")).status).toBe(200);
+});
+
+test("identity tokens for another app or with a bad signature are refused", async () => {
+  const other = await identity("someone", "com.example.other");
+  expect((await call("POST", "/v1/sessions", undefined, { identityToken: other })).status).toBe(401);
+  const forged = (await identity("someone")).slice(0, -8) + "AAAAAAAA";
+  expect((await call("POST", "/v1/sessions", undefined, { identityToken: forged })).status).toBe(401);
+});
+
+test("signing in again keeps the same account", async () => {
+  const user = await signIn();
+  await create(user.mcp, recipe);
+  const again = await call("POST", "/v1/sessions", undefined, { identityToken: await identity(user.sub) });
+  expect(await inbox(again.json().token)).toHaveLength(1);
+});
+
+test("dead device tokens are forgotten", async () => {
+  const user = await signIn();
+  await call("PUT", "/v1/device", user.app, { token: deviceToken, environment: "production" });
+  pushReply = () => Response.json({ reason: "Unregistered" }, { status: 410 });
+  await create(user.mcp, recipe);
+  await create(user.mcp, { ...recipe, url: "https://example.com/other" });
+  expect(pushes).toHaveLength(1);
+});
+
+test("deleting the account removes everything", async () => {
+  const user = await signIn();
+  await create(user.mcp, recipe);
+  expect((await call("DELETE", "/v1/account", user.app)).status).toBe(204);
+  expect((await call("GET", "/v1/inbox", user.app)).status).toBe(401);
+  expect((await call("POST", "/mcp", user.mcp, {})).status).toBe(401);
+  const left = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM inbox WHERE user_id NOT IN (SELECT id FROM users)",
+  ).first<{ n: number }>();
+  expect(left!.n).toBe(0);
+});
+
+test("expired recipes are neither listed nor kept", async () => {
+  const user = await signIn();
+  await create(user.mcp, recipe);
+  await env.DB.prepare("UPDATE inbox SET expires_at = 1").run();
+  expect(await inbox(user.app)).toEqual([]);
+  expect((await create(user.mcp, recipe)).result.structuredContent.status).toBe("queued");
+  await env.DB.prepare("UPDATE inbox SET expires_at = 1").run();
+  await worker.scheduled({} as any, env);
+  expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM inbox").first<{ n: number }>())!.n).toBe(0);
+});
+
+test("oversized requests are refused", async () => {
+  const user = await signIn();
+  expect((await call("POST", "/mcp", user.mcp, { filler: "x".repeat(300_000) })).status).toBe(413);
+});

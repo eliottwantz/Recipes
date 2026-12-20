@@ -5,5 +5,5 @@
 //  Release build configuration
 //
 
-// Video Recipe Import API URL
-VIDEO_RECIPE_API_URL = https:/$()/recipes.develiott.com
+// Recipe inbox API
+RECIPES_API_URL = https:/$()/recipes.develiott.com

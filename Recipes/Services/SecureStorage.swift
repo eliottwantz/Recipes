@@ -8,11 +8,11 @@
 import Foundation
 import Security
 
-enum SecureStorage {
+nonisolated enum SecureStorage {
   private static let service = Constants.bundleID
 
   enum Key: String {
-    case videoRecipeAPIKey = "video_recipe_api_key"
+    case sessionToken = "session_token"
   }
 
   enum SecureStorageError: Error {
@@ -34,7 +34,8 @@ enum SecureStorage {
       kSecAttrService as String: service,
       kSecAttrAccount as String: key.rawValue,
       kSecValueData as String: data,
-      kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked,
+      // A push can wake the app while the phone is locked.
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
     ]
 
     let status = SecItemAdd(query as CFDictionary, nil)
@@ -76,9 +77,5 @@ enum SecureStorage {
     guard status == errSecSuccess || status == errSecItemNotFound else {
       throw SecureStorageError.deleteFailed(status)
     }
-  }
-
-  static func hasValue(for key: Key) -> Bool {
-    get(key) != nil
   }
 }

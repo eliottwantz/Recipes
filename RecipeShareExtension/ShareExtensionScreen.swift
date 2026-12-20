@@ -10,18 +10,22 @@ import UniformTypeIdentifiers
 
 struct ShareExtensionScreen: View {
   let context: NSExtensionContext
+  let openURL: (URL) -> Void
 
   enum Phase: Equatable {
     case importing
     case imported(RecipeDetails)
+    /// The page has no recipe data the app can read by itself.
+    case needsMuse(URL)
     case error(String)
   }
   @State private var phase: Phase = .importing
 
   private var importManager = RecipeImportManager()
 
-  init(context: NSExtensionContext) {
+  init(context: NSExtensionContext, openURL: @escaping (URL) -> Void) {
     self.context = context
+    self.openURL = openURL
   }
 
   var body: some View {
@@ -39,6 +43,30 @@ struct ShareExtensionScreen: View {
       case .imported(let extractedRecipeDetail):
         RecipeImportScreen(recipeDetails: extractedRecipeDetail) {
           context.completeRequest(returningItems: nil)
+        }
+      case .needsMuse(let url):
+        NavigationStack {
+          ContentUnavailableView {
+            Label("Ask Muse", systemImage: "sparkles")
+          } description: {
+            Text(
+              "This page has no recipe data to import. Muse can extract it: the request is copied, so just paste and send it."
+            )
+          } actions: {
+            Button("Copy and open Muse") {
+              MuseLink.copyRequest(for: url)
+              openURL(MuseLink.destination)
+              context.completeRequest(returningItems: nil)
+            }
+            .buttonStyle(.glassProminent)
+          }
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button("Cancel", systemImage: "xmark") {
+                cancel()
+              }
+            }
+          }
         }
       case .error(let message):
         NavigationStack {
@@ -67,52 +95,65 @@ struct ShareExtensionScreen: View {
 
   private func loadSharedContent(from context: NSExtensionContext) async {
     do {
-      let payload = try await resolveHTMLPayload(from: context)
-      let imported = try await importManager.extractRecipe(
-        from: payload.html,
-        sourceURL: payload.sourceURL
-      )
-      phase = .imported(imported)
+      let shared = try await resolveSharedPage(from: context)
+      if let url = shared.url, MuseLink.needsMuse(url) {
+        phase = .needsMuse(url)
+        return
+      }
+      do {
+        let html: String
+        if let sharedHTML = shared.html {
+          html = sharedHTML
+        } else if let url = shared.url {
+          html = try await importManager.fetchHTML(from: url)
+        } else {
+          throw ShareImportFailure.missingHTML
+        }
+        phase = .imported(try await importManager.extractRecipe(from: html, sourceURL: shared.url))
+      } catch {
+        guard let url = shared.url else { throw error }
+        phase = .needsMuse(url)
+      }
     } catch {
       phase = .error(error.localizedDescription)
     }
   }
 
-  private func resolveHTMLPayload(from context: NSExtensionContext) async throws -> HTMLPayload {
-    let items = context.inputItems.compactMap { $0 as? NSExtensionItem }
+  private func resolveSharedPage(from context: NSExtensionContext) async throws -> SharedPage {
+    let providers = context.inputItems
+      .compactMap { $0 as? NSExtensionItem }
+      .flatMap { $0.attachments ?? [] }
 
-    for item in items {
-      guard let attachments = item.attachments else { continue }
-      for provider in attachments {
-        if let payload = try await htmlFromItemProvider(provider) {
-          return payload
-        }
-      }
-    }
-
-    throw ShareImportFailure.missingHTML
-  }
-
-  private func htmlFromItemProvider(_ provider: NSItemProvider) async throws -> HTMLPayload? {
-    if provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) {
+    // Safari provides the loaded page, other apps a link, and some only text containing a link.
+    for provider in providers
+    where provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) {
       let item = try await loadItem(
         forTypeIdentifier: UTType.propertyList.identifier, from: provider)
-      if let payload = HTMLPayload(item: item) {
-        return payload
-      }
+      if let page = SharedPage(item: item) { return page }
     }
-
-    if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+    for provider in providers
+    where provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
       let item = try await loadItem(forTypeIdentifier: UTType.url.identifier, from: provider)
-      guard let url = item as? URL else {
-        throw ShareImportFailure.invalidURL
+      if let url = item as? URL, url.scheme?.hasPrefix("http") == true {
+        return SharedPage(html: nil, url: url)
       }
-
-      let html = try await importManager.fetchHTML(from: url)
-      return HTMLPayload(html: html, sourceURL: url)
     }
+    for provider in providers
+    where provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+      let item = try await loadItem(forTypeIdentifier: UTType.plainText.identifier, from: provider)
+      if let text = item as? String, let url = Self.firstLink(in: text) {
+        return SharedPage(html: nil, url: url)
+      }
+    }
+    throw ShareImportFailure.invalidURL
+  }
 
-    return nil
+  private static func firstLink(in text: String) -> URL? {
+    let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    return detector?
+      .matches(in: text, range: NSRange(text.startIndex..., in: text))
+      .compactMap(\.url)
+      .first { $0.scheme?.hasPrefix("http") == true }
   }
 
   private func loadItem(
@@ -145,10 +186,9 @@ struct ShareExtensionScreen: View {
     case missingHTML
     case emptyPayload
     case itemProvider(Error)
-    case missingTitle
     case invalidURL
 
-    var errorDescription: String {
+    var errorDescription: String? {
       switch self {
       case .missingHTML:
         return
@@ -162,51 +202,26 @@ struct ShareExtensionScreen: View {
           return description
         }
         return "Failed to read the shared content."
-      case .missingTitle:
-        return "Title is required before saving this recipe."
       case .invalidURL:
-        return "The share sheet did not provide a valid page URL."
+        return "The shared item does not contain a link."
       }
     }
   }
 
 }
 
-private struct HTMLPayload: Equatable {
-  let html: String
-  let sourceURL: URL?
+private struct SharedPage {
+  let html: String?
+  let url: URL?
+}
 
-  init(html: String, sourceURL: URL?) {
-    self.html = html
-    self.sourceURL = sourceURL
-  }
-
-  init?(item: Any) {
-    if let results = item as? NSDictionary,
-      let jsResults = results[NSExtensionJavaScriptPreprocessingResultsKey] as? [String: Any]
-    {
-
-      guard let html = jsResults["html"] as? String
-
-      else {
-        print("❌ No 'html' key found in JS results")
-        return nil
-      }
-      print("✅ Extracted HTML (first 200 chars):")
-      print(html.prefix(200))
-
-      guard let url = jsResults["url"] as? String else {
-        print("No 'url' key found in JS results")
-        self.init(html: html, sourceURL: nil)
-        return
-
-      }
-      print("Page URL:", url)
-
-      self.init(html: html, sourceURL: URL(string: url))
-    } else {
-      print("Unexpected dictionary format:", item)
-      return nil
-    }
+extension SharedPage {
+  /// Reads the result of `SharePreprocessor.js`.
+  fileprivate init?(item: Any) {
+    guard let results = item as? NSDictionary,
+      let page = results[NSExtensionJavaScriptPreprocessingResultsKey] as? [String: Any],
+      let html = page["html"] as? String
+    else { return nil }
+    self.init(html: html, url: (page["url"] as? String).flatMap(URL.init(string:)))
   }
 }
