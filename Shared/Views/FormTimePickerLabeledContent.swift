@@ -8,21 +8,13 @@
 import SwiftUI
 
 struct FormTimePickerLabeledContent: View {
-  let labelText: String
+  let labelText: LocalizedStringKey
   @Binding var totalMinutes: Int
   @State private var isPresented = false
 
-  init(_ labelText: String, totalMinutes: Binding<Int>) {
+  init(_ labelText: LocalizedStringKey, totalMinutes: Binding<Int>) {
     self.labelText = labelText
     self._totalMinutes = totalMinutes
-  }
-
-  private var hours: Int {
-    Int(totalMinutes / 60)
-  }
-
-  private var minutes: Int {
-    totalMinutes.remainderReportingOverflow(dividingBy: 60).partialValue
   }
 
   var body: some View {
@@ -30,7 +22,7 @@ struct FormTimePickerLabeledContent: View {
       Button {
         isPresented.toggle()
       } label: {
-        TimeView(totalMinutes: totalMinutes)
+        Text(totalMinutes.formattedAsMinutes)
       }
     }
     .popover(isPresented: $isPresented, attachmentAnchor: .point(.bottom)) {
@@ -49,10 +41,8 @@ private struct TimePicker: View {
 
   init(totalMinutes: Binding<Int>) {
     self._totalMinutes = totalMinutes
-    let tm = totalMinutes.wrappedValue
-    let (h, m) = computeTimeFromTotalMinutes(tm)
-    _hour = State(initialValue: h)
-    _minute = State(initialValue: m)
+    _hour = State(initialValue: totalMinutes.wrappedValue / 60)
+    _minute = State(initialValue: totalMinutes.wrappedValue % 60)
   }
 
   private var localTotalMinutes: Int {
@@ -70,9 +60,7 @@ private struct TimePicker: View {
           .tag(h)
         }
       }
-      #if os(iOS)
-        .pickerStyle(.wheel)
-      #endif
+      .pickerStyle(.wheel)
       .frame(maxWidth: .infinity)
       .clipped()
 
@@ -85,55 +73,22 @@ private struct TimePicker: View {
           .tag(m)
         }
       }
-      #if os(iOS)
-        .pickerStyle(.wheel)
-      #endif
+      .pickerStyle(.wheel)
       .frame(maxWidth: .infinity)
       .clipped()
     }
-    .onChange(of: localTotalMinutes) { oldValue, newValue in
+    .onChange(of: localTotalMinutes) { _, newValue in
       totalMinutes = newValue
-      print("Total minutes: \(totalMinutes), hour: \(hour), minute: \(minute)")
     }
   }
 }
 
-struct TimeView: View {
-  let totalMinutes: Int
-
-  var formattedTime: String {
-    let hours = totalMinutes / 60
-    let minutes = totalMinutes % 60
-
-    switch (hours, minutes) {
-    case (0, 0):
-      return "No time"
-    case (_, 0):
-      return "\(hours) h"
-    case (0, _):
-      return "\(minutes) min"
-    default:
-      return "\(hours) h \(minutes) min"
-    }
-  }
-
-  var body: some View {
-    Text(formattedTime)
-  }
-}
-
-private func computeTimeFromTotalMinutes(_ totalMinutes: Int) -> (hour: Int, minute: Int) {
-  let h = totalMinutes / 60
-  let m = totalMinutes % 60
-  return (hour: h, minute: m)
-}
-
-#Preview {
-  VStack(spacing: 12) {
-    TimeView(totalMinutes: 65)
-    TimeView(totalMinutes: 120)
-    TimeView(totalMinutes: 5)
-    TimeView(totalMinutes: 0)
+extension Int {
+  /// A duration in minutes such as "1h 5min", or "–" when unknown.
+  var formattedAsMinutes: String {
+    guard self > 0 else { return "–" }
+    return Duration.seconds(self * 60)
+      .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
   }
 }
 

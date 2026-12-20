@@ -5,105 +5,93 @@
 //  Created by Eliott on 2025-11-09.
 //
 
-import Dependencies
 import SQLiteData
 import SwiftUI
 import SwiftUINavigation
 
 struct RecipeDetailScreen: View {
-  @Fetch var recipeDetails: RecipeDetails
-  @Dependency(\.defaultDatabase) private var defaultDatabase
-  @State private var showEditSheet = false
-  @State private var scaleFactor: Double = 1.0
-  @State private var showDeleteConfirmation = false
-  @State private var deleteConfirmed = false
-
-  private var appRouter = AppRouter.shared
+  @Fetch private var recipeDetails: RecipeDetails?
+  @Dependency(\.defaultDatabase) private var database
+  @State private var scaleFactor = 1.0
+  @State private var confirmsDeletion = false
+  @State private var errorMessage: String?
 
   init(recipeId: Recipe.ID) {
-    self._recipeDetails = RecipeDetails.fetch(recipeId: recipeId)
+    _recipeDetails = Fetch(wrappedValue: nil, RecipeDetails.Request(id: recipeId))
   }
 
   var body: some View {
     @Bindable var appRouter = AppRouter.shared
 
-    VStack {
-      RecipeDetailView(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
-        .toolbar {
-          ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-              appRouter.openCookingScreen(for: recipeDetails.id)
-            } label: {
-              Label("Start cooking", systemImage: "play.circle")
-            }
-            Menu("More", systemImage: "ellipsis") {
-              Button {
-                appRouter.destination = .editRecipe(recipeDetails)
-              } label: {
-                Label("Edit Recipe", systemImage: "pencil")
-              }
-              Section {
-                Button("Delete recipe", systemImage: "trash", role: .destructive) {
-                  showDeleteConfirmation = true
-                }
-              }
-            }
+    Group {
+      if let recipeDetails {
+        RecipeDetailView(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
+          .toolbar { toolbar(for: recipeDetails) }
+          .sheet(item: $appRouter.destination.editRecipe) { RecipeEditScreen(recipeDetails: $0) }
+          .fullScreenCover(item: $appRouter.destination.cooking) { $session in
+            RecipeCookingScreen(
+              recipeDetails: recipeDetails,
+              scaleFactor: scaleFactor,
+              currentStep: $session.currentStep
+            )
           }
-        }
-        .sheet(item: $appRouter.destination.editRecipe) { recipeDetails in
-          RecipeEditScreen(recipeDetails: recipeDetails)
-            .interactiveDismissDisabled()
-        }
-        .fullScreenCover(item: $appRouter.destination.cooking) { $session in
-          RecipeCookingScreen(
-            recipeDetails: recipeDetails,
-            scaleFactor: scaleFactor,
-            currentStep: $session.currentStep
-          )
-        }
-        .alert("Delete recipe", isPresented: $showDeleteConfirmation) {
-          Button(role: .destructive) {
-            deleteConfirmed = true
-            appRouter.popToRoot()
+          .alert("Delete recipe", isPresented: $confirmsDeletion) {
+            Button(role: .destructive) { delete(recipeDetails.recipe) }
+            Button(role: .cancel) {}
+          } message: {
+            Text("Select Delete to permanently remove \(recipeDetails.recipe.name).")
           }
-          Button(role: .cancel) {}
-        } message: {
-          Text("Select Delete to permanently remove \(recipeDetails.recipe.name).")
-        }
-        .onChange(of: appRouter.destination) { oldValue, newValue in
-          if oldValue != nil && newValue == nil {
-            scaleFactor = 1.0
-          }
-        }
+      } else if !$recipeDetails.isLoading {
+        ContentUnavailableView(
+          "Recipe not found",
+          systemImage: "text.book.closed",
+          description: Text("It may have been deleted on another device.")
+        )
+      }
     }
-    .onDisappear {
-      if deleteConfirmed {
-        deleteRecipe(id: recipeDetails.id)
+    .errorAlert("The recipe could not be deleted", message: $errorMessage)
+    .onChange(of: appRouter.destination) { oldValue, newValue in
+      if oldValue != nil && newValue == nil { scaleFactor = 1 }
+    }
+  }
+
+  @ToolbarContentBuilder
+  private func toolbar(for recipeDetails: RecipeDetails) -> some ToolbarContent {
+    ToolbarItemGroup(placement: .primaryAction) {
+      if !recipeDetails.instructions.isEmpty {
+        Button("Start cooking", systemImage: "play.circle") {
+          AppRouter.shared.openCookingScreen(for: recipeDetails.id)
+        }
+      }
+      Menu("More", systemImage: "ellipsis") {
+        Button("Edit Recipe", systemImage: "pencil") {
+          AppRouter.shared.destination = .editRecipe(recipeDetails)
+        }
+        Section {
+          Button("Delete recipe", systemImage: "trash", role: .destructive) {
+            confirmsDeletion = true
+          }
+        }
       }
     }
   }
 
-  private func deleteRecipe(id: Recipe.ID) {
+  private func delete(_ recipe: Recipe) {
     Task {
-      @Dependency(\.defaultDatabase) var database
-      await withErrorReporting {
-        try await database.write { db in
-          try Recipe.delete().where { $0.id.eq(id) }.execute(db)
-        }
+      do {
+        AppRouter.shared.popToRoot()
+        try await database.write { try Recipe.delete(recipe).execute($0) }
+      } catch {
+        errorMessage = error.localizedDescription
       }
     }
   }
 }
 
-#Preview {
-  let recipe = Storage.configure { database in
-    return try database.read { db in
-      return try Recipe.all.fetchOne(db)
+#if DEBUG
+  #Preview(traits: .sampleData) {
+    NavigationStack {
+      RecipeDetailScreen(recipeId: SampleRecipes.risotto.id)
     }
   }
-  if let recipe {
-    RecipeDetailScreen(recipeId: recipe.id)
-  } else {
-    Text("No recipe")
-  }
-}
+#endif

@@ -1,201 +1,152 @@
 //
-//  RecipeListScreen.swift
+//  RecipeListView.swift
 //  Recipes
 //
 //  Created by Eliott on 2025-11-08.
 //
 
-import Dependencies
 import SQLiteData
 import SwiftUI
 
 struct RecipeListView: View {
   let recipes: [Recipe]
-  let recipePhotos: [Recipe.ID: [RecipePhoto]]
-  @State private var showRecipeImportScreen: Bool = false
-  @Dependency(\.defaultDatabase) private var database
-
-  @Environment(\.editMode) private var editMode
+  let isSearching: Bool
   @Binding var selection: Set<Recipe.ID>
 
-  @State private var showDeleteConfirmation: Bool = false
+  @Dependency(\.defaultDatabase) private var database
+  @State private var confirmsDeletion = false
   @State private var recipeToDelete: Recipe?
-
-  @State private var recipeToEditDetails: RecipeDetails? = nil
-
-  init(
-    recipes: [Recipe],
-    recipePhotos: [Recipe.ID: [RecipePhoto]],
-    selection: Binding<Set<Recipe.ID>>
-  ) {
-    self.recipes = recipes
-    self.recipePhotos = recipePhotos
-    self._selection = selection
-  }
+  @State private var recipeToEdit: RecipeDetails?
+  @State private var errorMessage: String?
 
   var body: some View {
-    Group {
+    List(selection: $selection) {
+      ForEach(recipes) { recipe in
+        RecipeRow(recipe: recipe)
+          .overlay { NavigationLink(value: recipe.id) { EmptyView() }.opacity(0) }
+          .contextMenu {
+            Button("Edit recipe", systemImage: "pencil") { edit(recipe) }
+            Divider()
+            Button("Delete", systemImage: "trash", role: .destructive) {
+              recipeToDelete = recipe
+              confirmsDeletion = true
+            }
+            .tint(nil)
+          }
+          .listRowInsets(.init(top: 10, leading: 12, bottom: 10, trailing: 0))
+          .transition(.move(edge: .leading).combined(with: .opacity))
+      }
+    }
+    .listStyle(.plain)
+    .animation(.spring(response: 0.35, dampingFraction: 0.55), value: recipes)
+    .overlay {
       if recipes.isEmpty {
-        ContentUnavailableView(
-          "No Recipes Yet",
-          systemImage: "text.book.closed",
-          description: Text("Add a new recipe to start building your collection.")
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else {
-        List(selection: $selection) {
-          ForEach(recipes) { recipe in
-            RecipeCard(recipe: recipe, photo: recipePhotos[recipe.id]?.first)
-              .overlay {
-                NavigationLink(value: recipe) { EmptyView() }
-                  .opacity(0)
-              }
-              .contextMenu {
-                Button {
-                  startRecipeEdit(for: recipe)
-                } label: {
-                  Label("Edit recipe", systemImage: "pencil")
-                }
-                Divider()
-                Button(role: .destructive) {
-                  recipeToDelete = recipe
-                  showDeleteConfirmation = true
-                } label: {
-                  Label("Delete", systemImage: "trash")
-                }
-                .tint(nil)
-              }
-              .listRowInsets(.init(top: 10, leading: 12, bottom: 10, trailing: 0))
-              .transition(.move(edge: .leading).combined(with: .opacity))
-          }
+        if isSearching {
+          ContentUnavailableView.search
+        } else {
+          ContentUnavailableView(
+            "No Recipes Yet",
+            systemImage: "text.book.closed",
+            description: Text("Add a new recipe to start building your collection.")
+          )
         }
-        .listStyle(.plain)
-        .animation(
-          .spring(response: 0.35, dampingFraction: 0.55),
-          value: recipes
-        )
-        .navigationDestination(for: Recipe.ID.self) { recipeId in
-          RecipeDetailScreen(recipeId: recipeId)
-        }
-        .navigationDestination(for: Recipe.self) { recipe in
-          RecipeDetailScreen(recipeId: recipe.id)
-        }
-        .alert(
-          "Delete recipe",
-          isPresented: $showDeleteConfirmation,
-          presenting: recipeToDelete
-        ) { recipe in
-          Button("Cancel", role: .cancel) {}
-          Button("Confirm", role: .destructive) {
-            deleteRecipe(recipe.id)
-          }
-        } message: { recipe in
-          Text("Delete \(recipe.name). This action cannot be undone.")
-        }
-        .sheet(item: $recipeToEditDetails) { recipeDetails in
-          RecipeEditScreen(recipeDetails: recipeDetails)
-            .interactiveDismissDisabled()
-        }
+      }
+    }
+    .alert("Delete recipe", isPresented: $confirmsDeletion, presenting: recipeToDelete) { recipe in
+      Button("Cancel", role: .cancel) {}
+      Button("Confirm", role: .destructive) { delete(recipe) }
+    } message: { recipe in
+      Text("Delete \(recipe.name). This action cannot be undone.")
+    }
+    .sheet(item: $recipeToEdit) { RecipeEditScreen(recipeDetails: $0) }
+    .errorAlert("Something went wrong", message: $errorMessage)
+  }
+
+  private func delete(_ recipe: Recipe) {
+    Task {
+      do {
+        try await database.write { try Recipe.delete(recipe).execute($0) }
+      } catch {
+        errorMessage = error.localizedDescription
       }
     }
   }
 
-  private func deleteRecipe(_ recipeId: Recipe.ID) {
-    withErrorReporting {
-      try database.write { db in
-        try Recipe.find(recipeId).delete().execute(db)
+  private func edit(_ recipe: Recipe) {
+    Task {
+      do {
+        recipeToEdit = try await database.read { try RecipeDetails.Request(id: recipe.id).fetch($0) }
+      } catch {
+        errorMessage = error.localizedDescription
       }
     }
-    editMode?.wrappedValue = .inactive
   }
-
-  private func startRecipeEdit(for recipe: Recipe) {
-    withErrorReporting {
-      let recipeDetails = try database.read { db in
-        try RecipeDetails.FetchKeyRequest(recipeId: recipe.id)
-          .fetch(db)
-      }
-      recipeToEditDetails = recipeDetails
-    }
-  }
-
 }
 
-private struct RecipeCard: View {
+private struct RecipeRow: View {
   let recipe: Recipe
-  let photo: RecipePhoto?
+  /// Loaded per row, so only for the recipes on screen.
+  @FetchOne private var thumbnail: Data?
 
-  var totalTimeMinutes: Int {
-    recipe.prepTimeMinutes + recipe.cookTimeMinutes
+  init(recipe: Recipe) {
+    self.recipe = recipe
+    _thumbnail = FetchOne(
+      wrappedValue: nil,
+      RecipePhoto.where { $0.recipeId.eq(recipe.id) }
+        .order { ($0.position, $0.id) }
+        .limit(1)
+        .select(\.thumbnailData)
+    )
   }
 
   var body: some View {
     HStack(spacing: 16) {
-      VStack {
-        Group {
-          if let photo = photo, let image = photo.image {
-            image
-              .resizable()
-              .scaledToFill()
-          } else {
-            Rectangle()
-              .fill(Color.gray.opacity(0.2))
-              .overlay(
-                Image(systemName: "photo")
-                  .font(.system(size: 40))
-                  .foregroundColor(.gray.opacity(0.5))
-              )
-          }
-        }
-      }
-      .frame(width: 100, height: 100)
-      .clipShape(RoundedRectangle(cornerRadius: 12))
+      DataImage(thumbnail)
+        .frame(width: 100, height: 100)
+        .clipShape(.rect(cornerRadius: 12))
 
       VStack(alignment: .leading) {
         Text(recipe.name)
           .font(.headline)
           .lineLimit(2)
-        HStack {
-          if recipe.servings > 0 || totalTimeMinutes > 0 {
-            HStack(spacing: 8) {
-              if recipe.servings > 0 {
-                HStack(spacing: 4) {
-                  Image(systemName: "person.2.fill")
-                    .font(.footnote)
-                  Text("\(recipe.servings)")
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                }
-              }
 
-              if totalTimeMinutes > 0 {
-                HStack(spacing: 4) {
-                  Image(systemName: "clock.fill")
-                    .font(.footnote)
-                  TimeView(totalMinutes: totalTimeMinutes)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                }
-              }
+        if recipe.servings > 0 || recipe.totalTimeMinutes > 0 {
+          HStack(spacing: 8) {
+            if recipe.servings > 0 {
+              fact("\(recipe.servings)", systemImage: "person.2.fill")
+                .accessibilityLabel("\(recipe.servings) servings")
             }
-            .foregroundStyle(.secondary)
-            .padding(4)
-            .background(Capsule().fill(Color.gray.opacity(0.3)))
+            if recipe.totalTimeMinutes > 0 {
+              fact(recipe.totalTimeMinutes.formattedAsMinutes, systemImage: "clock.fill")
+            }
           }
+          .foregroundStyle(.secondary)
+          .padding(.vertical, 4)
+          .padding(.horizontal, 8)
+          .background(.gray.opacity(0.3), in: .capsule)
         }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
+
+  private func fact(_ text: String, systemImage: String) -> some View {
+    HStack(spacing: 4) {
+      Image(systemName: systemImage)
+        .font(.footnote)
+        .accessibilityHidden(true)
+      Text(text)
+        .font(.subheadline.weight(.medium))
+    }
+  }
 }
 
-//#Preview {
-//  @Previewable @State var selection = Set<Recipe.ID>()
-//
-//  let recipes = Storage.configure { database in
-//    return try database.read { db in
-//      try Recipe.all.fetchAll(db)
-//    }
-//  }
-//  return RecipeListView(recipes: recipes, selection: $selection)
-//}
+#if DEBUG
+  #Preview(traits: .sampleData) {
+    @Previewable @State var selection = Set<Recipe.ID>()
+    @Previewable @FetchAll var recipes: [Recipe]
+    NavigationStack {
+      RecipeListView(recipes: recipes, isSearching: false, selection: $selection)
+    }
+  }
+#endif

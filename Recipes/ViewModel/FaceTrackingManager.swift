@@ -6,146 +6,85 @@
 //
 
 import ARKit
-import Combine
-import SwiftUI
+import os
 
-/// Manages face tracking for hands-free gesture recognition using ARKit.
-/// Detects left and right eye winks to trigger navigation actions.
+/// Recognizes winks and an open mouth with the front camera, for hands-free cooking.
 @MainActor @Observable
 final class FaceTrackingManager: NSObject {
-  enum FaceTrackingEvent {
-    case leftEyeWink
-    case rightEyeWink
-    case jawOpen
+  enum Gesture {
+    case leftWink, rightWink, openMouth
   }
 
-  /// Whether the device supports face tracking (requires TrueDepth camera)
-  static let isSupported: Bool = ARFaceTrackingConfiguration.isSupported
+  /// Whether the device has a TrueDepth camera.
+  static let isSupported = ARFaceTrackingConfiguration.isSupported
 
-  /// Whether face tracking is currently active
-  private(set) var isTracking = false
-
-  /// Publisher for wink events
-  let winkEventSubject = PassthroughSubject<FaceTrackingEvent, Never>()
+  var isTracking: Bool { session != nil }
 
   private var session: ARSession?
+  @ObservationIgnored private var onGesture: ((Gesture) -> Void)?
+  @ObservationIgnored private var lastWink = Date.distantPast
+  @ObservationIgnored private var lastOpenMouth = Date.distantPast
 
-  // Thresholds for wink detection
-  private let winkThreshold: Float = 0.7  // Eye must be at least this closed
-  private let openThreshold: Float = 0.3  // Other eye must be at least this open
-  private let jawOpenThreshold: Float = 0.5  // Jaw must be at least this open
-  private let debounceInterval: TimeInterval = 0.5  // Minimum time between winks
-
-  private var lastWinkTime: Date = .distantPast
-  private var lastJawOpenTime: Date = .distantPast
-
-  override init() {
-    super.init()
-  }
-
-  /// Starts face tracking session
-  func startTracking() {
-    guard Self.isSupported else {
-      print("⚠️ Face tracking not supported on this device")
-      return
-    }
-
-    guard !isTracking else { return }
-
-    let session = ARSession()
-    session.delegate = self
-    self.session = session
+  func start(onGesture: @escaping (Gesture) -> Void) {
+    guard Self.isSupported, session == nil else { return }
+    self.onGesture = onGesture
 
     let configuration = ARFaceTrackingConfiguration()
-    configuration.isLightEstimationEnabled = false  // We don't need lighting
-    session.run(configuration, options: [.resetTracking])
-
-    isTracking = true
-    print("👁️ Face tracking started")
+    configuration.isLightEstimationEnabled = false
+    let session = ARSession()
+    session.delegate = self
+    session.run(configuration, options: .resetTracking)
+    self.session = session
   }
 
-  /// Stops face tracking session
-  func stopTracking() {
-    guard isTracking else { return }
-
+  func stop() {
     session?.pause()
     session = nil
-    isTracking = false
-    print("👁️ Face tracking stopped")
+    onGesture = nil
+  }
+
+  /// Amounts go from 0 to 1. ARKit's eyes are mirrored compared to what the user sees.
+  private func detectGesture(leftBlink: Float, rightBlink: Float, jawOpen: Float) {
+    let minimumInterval: TimeInterval = 0.5
+    let now = Date.now
+
+    if jawOpen >= 0.5 {
+      guard now.timeIntervalSince(lastOpenMouth) >= minimumInterval else { return }
+      lastOpenMouth = now
+      onGesture?(.openMouth)
+      return
+    }
+
+    let wink: Gesture? =
+      if leftBlink >= 0.7 && rightBlink <= 0.3 {
+        .rightWink
+      } else if rightBlink >= 0.7 && leftBlink <= 0.3 {
+        .leftWink
+      } else {
+        nil
+      }
+    guard let wink, now.timeIntervalSince(lastWink) >= minimumInterval else { return }
+    lastWink = now
+    onGesture?(wink)
   }
 }
 
-// MARK: - ARSessionDelegate
 extension FaceTrackingManager: ARSessionDelegate {
-  func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) {
-    guard let faceAnchor = anchors.compactMap({ $0 as? ARFaceAnchor }).first else {
-      return
-    }
-
-    let blendShapes = faceAnchor.blendShapes
-
-    guard
-      let leftEyeBlink = blendShapes[.eyeBlinkLeft]?.floatValue,
-      let rightEyeBlink = blendShapes[.eyeBlinkRight]?.floatValue,
-      let jawOpen = blendShapes[.jawOpen]?.floatValue
-    else {
-      return
-    }
-
+  nonisolated func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) {
+    guard let shapes = anchors.lazy.compactMap({ $0 as? ARFaceAnchor }).first?.blendShapes,
+      let leftBlink = shapes[.eyeBlinkLeft]?.floatValue,
+      let rightBlink = shapes[.eyeBlinkRight]?.floatValue,
+      let jawOpen = shapes[.jawOpen]?.floatValue
+    else { return }
     Task { @MainActor in
-      self.detectGestures(
-        leftEyeBlink: leftEyeBlink, rightEyeBlink: rightEyeBlink, jawOpen: jawOpen)
+      detectGesture(leftBlink: leftBlink, rightBlink: rightBlink, jawOpen: jawOpen)
     }
   }
 
-  func session(_ session: ARSession, didFailWithError error: Error) {
-    print("❌ ARSession failed: \(error.localizedDescription)")
-    Task { @MainActor in
-      self.stopTracking()
-    }
+  nonisolated func session(_ session: ARSession, didFailWithError error: any Error) {
+    logger.error("Face tracking failed: \(error)")
+    Task { @MainActor in stop() }
   }
 }
 
-// MARK: - Gesture Detection Logic
-extension FaceTrackingManager {
-  private func detectGestures(leftEyeBlink: Float, rightEyeBlink: Float, jawOpen: Float) {
-    let now = Date()
-
-    // Detect jaw open gesture (separate debounce from winks)
-    if jawOpen >= jawOpenThreshold && now.timeIntervalSince(lastJawOpenTime) >= debounceInterval {
-      lastJawOpenTime = now
-      winkEventSubject.send(.jawOpen)
-      #if DEBUG
-        print("👄 Jaw open detected")
-      #endif
-      return
-    }
-
-    // Debounce: ignore winks too close together
-    guard now.timeIntervalSince(lastWinkTime) >= debounceInterval else {
-      return
-    }
-
-    // Detect right eye wink from user's perspective
-    // (ARKit's left eye = user's right eye due to front camera mirror)
-    if leftEyeBlink >= winkThreshold && rightEyeBlink <= openThreshold {
-      lastWinkTime = now
-      winkEventSubject.send(.rightEyeWink)
-      #if DEBUG
-        print("👁️ Right eye wink detected")
-      #endif
-      return
-    }
-
-    // Detect left eye wink from user's perspective
-    // (ARKit's right eye = user's left eye due to front camera mirror)
-    if rightEyeBlink >= winkThreshold && leftEyeBlink <= openThreshold {
-      lastWinkTime = now
-      winkEventSubject.send(.leftEyeWink)
-      #if DEBUG
-        print("👁️ Left eye wink detected")
-      #endif
-      return
-    }
-  }
-}
+private let logger = Logger(subsystem: Constants.bundleID, category: "FaceTracking")

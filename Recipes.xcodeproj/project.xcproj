@@ -87,26 +87,18 @@
         {
           "target": "RecipeShareExtension",
           "exclusions": [
-            "Intents/TimerIntents.swift",
+            "Intents/CancelTimerIntent.swift",
             "Model/CookingAlarmMetadata.swift",
-            "Model/CookingTimerForm.swift",
-            "Services/ImageManager.swift",
-            "ViewModel/AppRouter.swift",
-            "ViewModel/TimerManager.swift",
+            "Services/TimerImages.swift",
           ],
         }, {
           "target": "TimerLiveActivityExtension",
           "inclusions": [
             "Constants.swift",
-            "Intents/TimerIntents.swift",
-            "Logger.swift",
+            "Intents/CancelTimerIntent.swift",
             "Model/CookingAlarmMetadata.swift",
-            "Model/CookingTimerForm.swift",
-            "Model/RecipeDetails.swift",
-            "Services/ImageManager.swift",
-            "Storage/Schema.swift",
-            "ViewModel/AppRouter.swift",
-            "ViewModel/TimerManager.swift",
+            "Services/ImageProcessing.swift",
+            "Services/TimerImages.swift",
           ],
         },
       ],
@@ -277,17 +269,6 @@
         "compile-sources",
         "frameworks",
         "resources",
-      ],
-      "package-product-members": [
-        {
-          "package": "sqlite-data",
-          "product-name": "SQLiteData",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "swift-navigation",
-          "product-name": "SwiftUINavigation",
-          "build-phase": { "build-phase": "frameworks" },
-        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",

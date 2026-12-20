@@ -6,153 +6,43 @@
 //
 
 import PhotosUI
-import SQLiteData
 import SwiftUI
-import UIKit
 
 struct RecipeEditFormView: View {
-  @Environment(\.dismiss) private var dismiss
   @Binding var recipeDetails: RecipeDetails
 
-  @State private var isSaving = false
   @State private var selectedPhotoItems: [PhotosPickerItem] = []
-  @State private var deletePhotoTarget: RecipePhoto?
   @FocusState private var keyboardFocused: Bool
-
-  init(recipeDetails: Binding<RecipeDetails>) {
-    self._recipeDetails = recipeDetails
-  }
 
   var body: some View {
     Form {
-      LabeledContent("Name") {
-        TextField("Name", text: $recipeDetails.recipe.name)
-          .multilineTextAlignment(.trailing)
-          .foregroundStyle(.tint)
+      Section {
+        TextField("Name", text: $recipeDetails.recipe.name, axis: .vertical)
+          .font(.headline)
+          .focused($keyboardFocused)
+        TextField("Description", text: Binding($recipeDetails.recipe.summary), axis: .vertical)
           .focused($keyboardFocused)
       }
 
-      Section("Details") {
-        FormIntegerPickerLabeledContent(
-          "Servings",
-          amount: $recipeDetails.recipe.servings
-        )
-
-        FormTimePickerLabeledContent(
-          "Preparation Time",
-          totalMinutes: $recipeDetails.recipe.prepTimeMinutes
-        )
-        FormTimePickerLabeledContent(
-          "Cook Time",
-          totalMinutes: $recipeDetails.recipe.cookTimeMinutes
-        )
-      }
-
-      Section("Ingredients") {
-        ForEach($recipeDetails.ingredients) { $ingredient in
-          TextField("Ingredient", text: $ingredient.text, axis: .vertical)
-            .focused($keyboardFocused)
-        }
-        .onDelete(perform: deleteIngredient)
-        .onMove(perform: moveIngredient)
-
-        Button("Add Ingredient", action: addIngredient)
-      }
-
-      Section("Instructions") {
-        ForEach($recipeDetails.instructions) { $instruction in
-          TextField("Instruction", text: $instruction.text, axis: .vertical)
-            .focused($keyboardFocused)
-        }
-        .onDelete(perform: deleteInstruction)
-        .onMove(perform: moveInstruction)
-
-        Button("Add Instruction", action: addInstruction)
-      }
+      detailsSection
+      ingredientsSection
+      instructionsSection
 
       Section("Notes") {
-        TextField(
-          "Add a note",
-          text: Binding($recipeDetails.recipe.notes),
-          axis: .vertical
-        )
-        .multilineTextAlignment(.leading)
-        .focused($keyboardFocused)
+        TextField("Add a note", text: Binding($recipeDetails.recipe.notes), axis: .vertical)
+          .focused($keyboardFocused)
       }
 
-      Section("Nutrition") {
-        TextField(
-          "Add nutritional facts",
-          text: Binding($recipeDetails.recipe.nutrition),
-          axis: .vertical
-        )
-        .multilineTextAlignment(.leading)
-        .focused($keyboardFocused)
-      }
+      photosSection
+      nutritionSection
 
-      Section("Photos") {
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: 12) {
-            ForEach(recipeDetails.photos) { photo in
-              if let image = photo.image {
-                image
-                  .resizable()
-                  .scaledToFill()
-                  .frame(width: 150, height: 150)
-                  .clipShape(RoundedRectangle(cornerRadius: 12))
-                  .contentShape(Rectangle())
-                  .onTapGesture {
-                    deletePhotoTarget = photo
-                  }
-                  .popover(
-                    isPresented: Binding(
-                      get: { deletePhotoTarget?.id == photo.id },
-                      set: { showing in if !showing { deletePhotoTarget = nil } }
-                    ),
-                    attachmentAnchor: .point(.top)
-                  ) {
-                    VStack(spacing: 0) {
-                      Button("Delete", role: .destructive) {
-                        if let target = deletePhotoTarget { removePhoto(target) }
-                        deletePhotoTarget = nil
-                      }
-                      .padding(.horizontal, 40)
-                      .padding(.vertical, 12)
-                      .glassEffect(.regular.interactive())
-                    }
-                    .padding(.all, 8)
-                    .presentationCompactAdaptation(.none)
-                  }
-              }
-            }
-          }
-          .frame(maxHeight: 150)
-        }
-
-        PhotosPicker(
-          selection: $selectedPhotoItems,
-          maxSelectionCount: 10,
-          matching: .images
-        ) {
-          Label("Add Photos", systemImage: "photo.on.rectangle.angled")
-        }
-        .onChange(of: selectedPhotoItems) { _, newItems in
-          Task {
-            await loadPhotos(from: newItems)
-          }
-        }
-      }
-
-      HStack {
-        Text("Website")
-        TextField("Website URL", text: Binding($recipeDetails.recipe.website))
-          .foregroundStyle(.tint)
+      Section("Source") {
+        textRow("Author", text: $recipeDetails.recipe.author)
+        textRow("Website", text: $recipeDetails.recipe.website)
           .keyboardType(.URL)
           .textContentType(.URL)
-          .autocapitalization(.none)
-          .multilineTextAlignment(.trailing)
-          .disableAutocorrection(true)
-          .focused($keyboardFocused)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
       }
     }
     .environment(\.editMode, .constant(.active))
@@ -160,130 +50,213 @@ struct RecipeEditFormView: View {
     .toolbar {
       ToolbarItemGroup(placement: .keyboard) {
         Spacer()
-        Button {
+        Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
           keyboardFocused = false
-        } label: {
-          Label("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down")
-            .labelStyle(.iconOnly)
+        }
+        .labelStyle(.iconOnly)
+      }
+    }
+  }
+
+  private func textRow(_ title: LocalizedStringKey, text: Binding<String?>) -> some View {
+    LabeledContent(title) {
+      TextField(title, text: Binding(text))
+        .multilineTextAlignment(.trailing)
+        .foregroundStyle(.tint)
+        .focused($keyboardFocused)
+    }
+  }
+
+  // MARK: - Details
+
+  private var detailsSection: some View {
+    Section("Details") {
+      FormIntegerPickerLabeledContent("Servings", amount: $recipeDetails.recipe.servings)
+      textRow("Yield", text: $recipeDetails.recipe.yield)
+      FormTimePickerLabeledContent(
+        "Preparation Time", totalMinutes: $recipeDetails.recipe.prepTimeMinutes)
+      FormTimePickerLabeledContent("Cook Time", totalMinutes: $recipeDetails.recipe.cookTimeMinutes)
+      textRow("Category", text: $recipeDetails.recipe.category)
+      textRow("Cuisine", text: $recipeDetails.recipe.cuisine)
+      textRow("Keywords", text: $recipeDetails.recipe.keywords)
+    }
+  }
+
+  // MARK: - Ingredients
+
+  private var ingredientsSection: some View {
+    Section("Ingredients") {
+      ForEach($recipeDetails.ingredients) { $ingredient in
+        TextField("Ingredient", text: $ingredient.text, axis: .vertical)
+          .focused($keyboardFocused)
+      }
+      .onDelete { recipeDetails.ingredients.remove(atOffsets: $0) }
+      .onMove { recipeDetails.ingredients.move(fromOffsets: $0, toOffset: $1) }
+
+      Button("Add Ingredient") {
+        recipeDetails.ingredients.append(
+          RecipeIngredient(id: UUID(), recipeId: recipeDetails.id))
+      }
+    }
+  }
+
+  // MARK: - Instructions
+
+  private var instructionsSection: some View {
+    Section("Instructions") {
+      ForEach($recipeDetails.instructions) { $instruction in
+        VStack(alignment: .leading, spacing: 8) {
+          if instruction.section != nil, startsSection(instruction.id) {
+            TextField("Section name", text: sectionName(startingAt: instruction.id))
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(.tint)
+              .focused($keyboardFocused)
+          }
+          TextField("Instruction", text: $instruction.text, axis: .vertical)
+            .focused($keyboardFocused)
+        }
+      }
+      .onDelete { recipeDetails.instructions.remove(atOffsets: $0) }
+      .onMove(perform: moveInstructions)
+
+      Button("Add Instruction") {
+        addInstruction(section: recipeDetails.instructions.last?.section)
+      }
+      Button("Add Section") {
+        addInstruction(section: String(localized: "New section"))
+      }
+    }
+  }
+
+  private func addInstruction(section: String?) {
+    recipeDetails.instructions.append(
+      RecipeInstruction(id: UUID(), recipeId: recipeDetails.id, section: section))
+  }
+
+  /// Steps join the section they are dropped into.
+  private func moveInstructions(from source: IndexSet, to destination: Int) {
+    let moved = Set(source.map { recipeDetails.instructions[$0].id })
+    recipeDetails.instructions.move(fromOffsets: source, toOffset: destination)
+
+    let instructions = recipeDetails.instructions
+    guard let first = instructions.firstIndex(where: { moved.contains($0.id) }) else { return }
+    let neighbor =
+      first > 0 ? instructions[first - 1] : instructions.first { !moved.contains($0.id) }
+    for index in instructions.indices where moved.contains(instructions[index].id) {
+      recipeDetails.instructions[index].section = neighbor?.section
+    }
+  }
+
+  private func startsSection(_ id: RecipeInstruction.ID) -> Bool {
+    let instructions = recipeDetails.instructions
+    guard let index = instructions.firstIndex(where: { $0.id == id }) else { return false }
+    return index == 0 || instructions[index - 1].section != instructions[index].section
+  }
+
+  /// Renames every step of the section at once.
+  private func sectionName(startingAt id: RecipeInstruction.ID) -> Binding<String> {
+    Binding {
+      recipeDetails.instructions.first { $0.id == id }?.section ?? ""
+    } set: { name in
+      guard let start = recipeDetails.instructions.firstIndex(where: { $0.id == id }) else {
+        return
+      }
+      let oldName = recipeDetails.instructions[start].section
+      for index in start..<recipeDetails.instructions.count {
+        guard recipeDetails.instructions[index].section == oldName else { break }
+        recipeDetails.instructions[index].section = name
+      }
+    }
+  }
+
+  // MARK: - Photos
+
+  private var photosSection: some View {
+    Section("Photos") {
+      if !recipeDetails.photos.isEmpty {
+        ScrollView(.horizontal) {
+          HStack(spacing: 12) {
+            ForEach(recipeDetails.photos) { photo in
+              DataImage(photo.thumbnailData)
+                .frame(width: 150, height: 150)
+                .clipShape(.rect(cornerRadius: 12))
+                .overlay(alignment: .topTrailing) {
+                  Button("Delete photo", systemImage: "xmark.circle.fill", role: .destructive) {
+                    withAnimation { recipeDetails.photos.removeAll { $0.id == photo.id } }
+                  }
+                  .labelStyle(.iconOnly)
+                  .font(.title2)
+                  .symbolRenderingMode(.palette)
+                  .foregroundStyle(.white, .black.opacity(0.6))
+                  .buttonStyle(.borderless)
+                  .padding(6)
+                }
+            }
+          }
+        }
+        .scrollIndicators(.hidden)
+      }
+
+      PhotosPicker(selection: $selectedPhotoItems, maxSelectionCount: 10, matching: .images) {
+        Label("Add Photos", systemImage: "photo.on.rectangle.angled")
+      }
+      .onChange(of: selectedPhotoItems) { _, items in
+        guard !items.isEmpty else { return }
+        selectedPhotoItems = []
+        Task {
+          let photos = await RecipePhoto.load(from: items, recipeId: recipeDetails.id)
+          recipeDetails.photos += photos
         }
       }
     }
   }
 
-  private func loadPhotos(from items: [PhotosPickerItem]) async {
-    for item in items {
-      if let data = try? await item.loadTransferable(type: Data.self) {
-        let newPhoto = RecipePhoto(
-          id: UUID(),
-          recipeId: recipeDetails.recipe.id,
-          position: recipeDetails.photos.count,
-          photoData: data
-        )
-        recipeDetails.photos.append(newPhoto)
+  // MARK: - Nutrition
+
+  private var nutritionSection: some View {
+    Section {
+      textRow("Serving size", text: nutrition.servingSize)
+      ForEach(Nutrition.fields, id: \.name) { field in
+        LabeledContent {
+          HStack(spacing: 4) {
+            TextField(
+              String(localized: field.label), value: nutrition[dynamicMember: field.keyPath],
+              format: .number, prompt: Text(verbatim: "–")
+            )
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.trailing)
+            .foregroundStyle(.tint)
+            .focused($keyboardFocused)
+            Text(verbatim: field.unit.rawValue)
+          }
+        } label: {
+          Text(field.label)
+        }
       }
-    }
-    selectedPhotoItems = []
-  }
-
-  private func deleteIngredient(at offsets: IndexSet) {
-    recipeDetails.ingredients.remove(atOffsets: offsets)
-    reindexIngredients()
-  }
-
-  private func moveIngredient(from source: IndexSet, to destination: Int) {
-    recipeDetails.ingredients.move(fromOffsets: source, toOffset: destination)
-    reindexIngredients()
-  }
-
-  private func addIngredient() {
-    let newIngredient = RecipeIngredient(
-      id: UUID(),
-      recipeId: recipeDetails.recipe.id,
-      position: recipeDetails.ingredients.count
-    )
-    recipeDetails.ingredients.append(newIngredient)
-  }
-
-  private func reindexIngredients() {
-    for (index, _) in recipeDetails.ingredients.enumerated() {
-      recipeDetails.ingredients[index].position = index
+    } header: {
+      Text("Nutrition")
+    } footer: {
+      Text("Per serving")
     }
   }
 
-  private func addInstruction() {
-    let newInstruction = RecipeInstruction(
-      id: UUID(),
-      recipeId: recipeDetails.recipe.id,
-      position: recipeDetails.instructions.count
-    )
-    recipeDetails.instructions.append(newInstruction)
-  }
-
-  private func deleteInstruction(at offsets: IndexSet) {
-    recipeDetails.instructions.remove(atOffsets: offsets)
-    reindexInstructions()
-  }
-
-  private func moveInstruction(from source: IndexSet, to destination: Int) {
-    recipeDetails.instructions.move(fromOffsets: source, toOffset: destination)
-    reindexInstructions()
-  }
-
-  private func reindexInstructions() {
-    for (index, _) in recipeDetails.instructions.enumerated() {
-      recipeDetails.instructions[index].position = index
-    }
-  }
-
-  private func deletePhoto(at offsets: IndexSet) {
-    recipeDetails.photos.remove(atOffsets: offsets)
-    reindexPhotos()
-  }
-
-  private func movePhoto(from source: IndexSet, to destination: Int) {
-    recipeDetails.photos.move(fromOffsets: source, toOffset: destination)
-    reindexPhotos()
-  }
-
-  private func reindexPhotos() {
-    for (index, _) in recipeDetails.photos.enumerated() {
-      recipeDetails.photos[index].position = index
-    }
-  }
-
-  private func removePhoto(_ photo: RecipePhoto) {
-    if let index = recipeDetails.photos.firstIndex(where: { $0.id == photo.id }) {
-      recipeDetails.photos.remove(at: index)
-      reindexPhotos()
+  private var nutrition: Binding<Nutrition> {
+    Binding {
+      recipeDetails.recipe.nutrition ?? Nutrition()
+    } set: {
+      recipeDetails.recipe.nutrition = $0.isEmpty ? nil : $0
     }
   }
 }
 
-#Preview("Scratch") {
-  @Previewable @State var recipeDetails = RecipeDetails(
-    recipe: .init(id: UUID()),
-    ingredients: [],
-    instructions: [],
-    photos: []
-  )
-  RecipeEditFormView(recipeDetails: $recipeDetails)
-}
-
-#Preview("Existing") {
-  @Previewable @State var recipeDetails = Storage.configure { database in
-    return try database.read { db in
-      print("FETCHING RECIPE FOR PREVIEW")
-      let recipe = try Recipe.all.fetchOne(db)
-      guard let recipe else { fatalError("No recipe found. Seed the database first.") }
-      let results = try RecipeDetails.FetchKeyRequest(recipeId: recipe.id).fetch(db)
-      return RecipeDetails(
-        recipe: recipe,
-        ingredients: results.ingredients,
-        instructions: results.instructions,
-        photos: results.photos
-      )
-    }
+#if DEBUG
+  #Preview("Scratch") {
+    @Previewable @State var recipeDetails = RecipeDetails.empty
+    RecipeEditFormView(recipeDetails: $recipeDetails)
   }
 
-  RecipeEditFormView(recipeDetails: $recipeDetails)
-}
+  #Preview("Existing") {
+    @Previewable @State var recipeDetails = SampleRecipes.risotto
+    RecipeEditFormView(recipeDetails: $recipeDetails)
+  }
+#endif

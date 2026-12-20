@@ -17,6 +17,9 @@ const recipe = {
   recipeIngredient: ["Fresh chestnuts", "Salt"],
   recipeInstructions: [{ "@type": "HowToStep", text: "Roast them." }, "Eat."],
   cookTime: "PT40M",
+  recipeCuisine: "French",
+  keywords: ["winter", "snack"],
+  nutrition: { "@type": "NutritionInformation", calories: "180 kcal", sodiumContent: "2 mg" },
 };
 
 let pushes: { url: string; headers: Headers; body: any }[] = [];

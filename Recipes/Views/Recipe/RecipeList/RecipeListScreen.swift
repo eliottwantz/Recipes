@@ -5,232 +5,157 @@
 //  Created by Eliott on 2025-11-08.
 //
 
-import Dependencies
 import SQLiteData
 import SwiftUI
 import SwiftUINavigation
-import os
 
 struct RecipeListScreen: View {
+  private enum SortKey {
+    case name, createdAt
+  }
+
   @Environment(\.scenePhase) private var scenePhase
   @Dependency(\.defaultDatabase) private var database
 
   @FetchAll(Recipe.order(by: \.name), animation: .default)
   private var recipes
 
-  @FetchAll(RecipePhoto.order(by: \.position))
-  private var recipePhotos: [RecipePhoto]
+  @State private var searchText = ""
+  @State private var sortKey = SortKey.name
+  @State private var isAscending = true
 
-  @State private var searchText: String = ""
-
-  @State private var sortBy: SortBy = .name
-  @State private var sortDirection: SortDirection = .asc
-
-  @State private var editMode: EditMode = .inactive
+  @State private var editMode = EditMode.inactive
   @State private var selection = Set<Recipe.ID>()
-  @State private var showDeleteConfirmation: Bool = false
-
-  private var appRouter = AppRouter.shared
-
-  private var searchId: String {
-    "\(searchText)_\(sortBy)_\(sortDirection)"
-  }
-
-  private var recipePhotosPerRecipe: [Recipe.ID: [RecipePhoto]] {
-    Dictionary(grouping: recipePhotos, by: \.recipeId)
-  }
+  @State private var confirmsDeletion = false
+  @State private var errorMessage: String?
 
   var body: some View {
-    @Bindable var appRouter = appRouter
+    @Bindable var appRouter = AppRouter.shared
 
     NavigationStack(path: $appRouter.navigationPath) {
-      RecipeListView(recipes: recipes, recipePhotos: recipePhotosPerRecipe, selection: $selection)
+      RecipeListView(recipes: recipes, isSearching: !searchText.isEmpty, selection: $selection)
+        .navigationDestination(for: Recipe.ID.self) { RecipeDetailScreen(recipeId: $0) }
         .navigationTitle("All recipes")
         .toolbarTitleDisplayMode(.inlineLarge)
         .searchable(text: $searchText)
-        .task(id: searchId) {
-          await updateSearchQuery()
-        }
+        .task(id: "\(searchText)/\(sortKey)/\(isAscending)") { await load() }
         .environment(\.editMode, $editMode)
         .toolbar {
           ToolbarItemGroup(placement: .primaryAction) {
             if editMode == .active {
-              Button(role: .destructive) {
-                showDeleteConfirmation = true
-              }
-              .disabled(selection.isEmpty)
-              .tint(.red)
-              .confirmationDialog(
-                "Select Delete to permanently remove \(selection.count) recipes.",
-                isPresented: $showDeleteConfirmation,
-                titleVisibility: .visible
-              ) {
-                Button(role: .destructive) {
-                  deleteSelectedRecipes()
-                  selection.removeAll()
-                  Task {
-                    try await Task.sleep(for: .milliseconds(10))
-                    withAnimation {
-                      editMode = .inactive
-                    }
-                  }
-                }
-                Button("Cancel") {}
-              }
-
-              Button {
-                withAnimation {
-                  editMode = .inactive
-                }
-              } label: {
-                Label("Done", systemImage: "checkmark")
-              }
-              .buttonStyle(.glassProminent)
+              selectionButtons
             } else {
-              Menu {
-                Section("Sorting") {
-                  let systemImage: String = sortDirection == .asc ? "chevron.up" : "chevron.down"
-                  Button {
-                    if sortBy == .name {
-                      sortDirection = sortDirection == .asc ? .desc : .asc
-                    }
-                    sortBy = .name
-                  } label: {
-                    if sortBy == .name {
-                      Label("Name", systemImage: systemImage)
-                    } else {
-                      Text("Name")
-                    }
-                  }
-
-                  Button {
-                    if sortBy == .createdAt {
-                      sortDirection = sortDirection == .asc ? .desc : .asc
-                    }
-                    sortBy = .createdAt
-                  } label: {
-                    if sortBy == .createdAt {
-                      Label("Date added", systemImage: systemImage)
-                    } else {
-                      Text("Date added")
-                    }
-                  }
-                }
-
-                Section {
-                  Button {
-                    appRouter.destination = .ingredientFinder
-                  } label: {
-                    Label("Find by ingredients", systemImage: "fork.knife")
-                  }
-
-                  Button {
-                    withAnimation {
-                      selection.removeAll()
-                      editMode = .active
-                    }
-                  } label: {
-                    Label("Select recipes", systemImage: "checkmark.circle")
-                  }
-                }
-              } label: {
-                Label("Options", systemImage: "ellipsis")
-              }
+              optionsMenu
             }
           }
         }
-        .safeAreaBar(edge: .bottom) {
-          HStack {
-            Spacer()
-
-            Button {
-              appRouter.destination = .addRecipe(
-                RecipeDetails(recipe: Recipe(id: UUID()), ingredients: [], instructions: []))
-            } label: {
-              Label("Add a recipe", systemImage: "plus")
-                .labelStyle(.iconOnly)
-                .font(.system(size: 22))
-                .frame(width: 48, height: 48)
-                .contentShape(.circle)
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
-          }
-          .padding(.trailing)
-          .padding(.bottom, 8)
-        }
-        .sheet(item: $appRouter.destination.addRecipe) { recipeDetails in
-          RecipeImportScreen(recipeDetails: recipeDetails)
-        }
-        .sheet(isPresented: $appRouter.destination.ingredientFinder) {
-          IngredientFinderScreen()
-            .interactiveDismissDisabled()
-        }
-        .onChange(of: scenePhase) { oldValue, newValue in
-          if oldValue == .inactive && newValue == .active {
-            Task {
-              await withThrowingTaskGroup { group in
-                group.addTask {
-                  try await $recipes.load()
-                  Logger.ui.info("✅ Done loading recipes")
-                }
-                group.addTask {
-                  try await $recipePhotos.load()
-                  Logger.ui.info("✅ Done loading recipe photos")
-                }
-                Logger.ui.info("🔄 Waiting for recipe data to load...")
-              }
-              Logger.ui.info("🎉 All recipe data loaded!")
-              Logger.ui.info("Total recipes loaded: \(recipes.count)")
-            }
-          }
+        .safeAreaBar(edge: .bottom, alignment: .trailing) { addButton }
+        .sheet(item: $appRouter.destination.addRecipe) { AddRecipeScreen(recipeDetails: $0) }
+        .sheet(isPresented: $appRouter.destination.ingredientFinder) { IngredientFinderScreen() }
+        .errorAlert("The recipes could not be deleted", message: $errorMessage)
+        .onChange(of: scenePhase) { _, phase in
+          // The share extension's changes aren't observed, because it is another process.
+          guard phase == .active else { return }
+          Task { await load() }
         }
     }
   }
 
-  private func updateSearchQuery() async {
+  private var addButton: some View {
+    Button("Add a recipe", systemImage: "plus") {
+      AppRouter.shared.destination = .addRecipe(.empty)
+    }
+    .buttonStyle(.toolbar)
+    .padding(.trailing)
+    .padding(.bottom, 8)
+  }
+
+  // MARK: - Options
+
+  private var optionsMenu: some View {
+    Menu("Options", systemImage: "ellipsis") {
+      Section("Sorting") {
+        sortButton("Name", key: .name)
+        sortButton("Date added", key: .createdAt)
+      }
+      Section {
+        Button("Find by ingredients", systemImage: "fork.knife") {
+          AppRouter.shared.destination = .ingredientFinder
+        }
+        Button("Select recipes", systemImage: "checkmark.circle") {
+          selection.removeAll()
+          withAnimation { editMode = .active }
+        }
+      }
+    }
+  }
+
+  /// Choosing the current order again reverses it.
+  private func sortButton(_ title: LocalizedStringKey, key: SortKey) -> some View {
+    Button {
+      if sortKey == key { isAscending.toggle() }
+      sortKey = key
+    } label: {
+      if sortKey == key {
+        Label(title, systemImage: isAscending ? "chevron.up" : "chevron.down")
+      } else {
+        Text(title)
+      }
+    }
+  }
+
+  // MARK: - Selection
+
+  @ViewBuilder private var selectionButtons: some View {
+    Button(role: .destructive) { confirmsDeletion = true }
+      .disabled(selection.isEmpty)
+      .tint(.red)
+      .confirmationDialog(
+        "Select Delete to permanently remove \(selection.count) recipes.",
+        isPresented: $confirmsDeletion,
+        titleVisibility: .visible
+      ) {
+        Button(role: .destructive, action: deleteSelection)
+      }
+
+    Button("Done", systemImage: "checkmark") {
+      withAnimation { editMode = .inactive }
+    }
+    .buttonStyle(.glassProminent)
+  }
+
+  private func deleteSelection() {
+    let ids = Array(selection)
+    Task {
+      do {
+        try await database.write { db in
+          try Recipe.where { $0.id.in(ids) }.delete().execute(db)
+        }
+        selection.removeAll()
+        withAnimation { editMode = .inactive }
+      } catch {
+        errorMessage = error.localizedDescription
+      }
+    }
+  }
+
+  // MARK: - Loading
+
+  private func load() async {
+    let query = Recipe.matching(searchText)
     _ = await withErrorReporting {
-      try await $recipes.load(
-        Recipe
-          .where { recipe in
-            if searchText.isEmpty {
-              true
-            } else {
-              RecipeText
-                .where { $0.match(searchText) && $0.rowid.eq(recipe.rowid) }
-                .exists()
-            }
-          }
-          .order {
-            switch (sortBy, sortDirection) {
-            case (.name, .asc):
-              $0.name.asc()
-            case (.name, .desc):
-              $0.name.desc()
-            case (.createdAt, .asc):
-              $0.createdAt.asc()
-            case (.createdAt, .desc):
-              $0.createdAt.desc()
-            }
-          }
-      )
-    }
-  }
-
-  private func deleteSelectedRecipes() {
-    withErrorReporting {
-      try database.write { db in
-        try Recipe
-          .where { selection.contains($0.id) }
-          .delete()
-          .execute(db)
+      switch (sortKey, isAscending) {
+      case (.name, true): try await $recipes.load(query.order { $0.name.collate(.nocase).asc() })
+      case (.name, false): try await $recipes.load(query.order { $0.name.collate(.nocase).desc() })
+      case (.createdAt, true): try await $recipes.load(query.order { $0.createdAt.asc() })
+      case (.createdAt, false): try await $recipes.load(query.order { $0.createdAt.desc() })
       }
     }
   }
 }
 
-#Preview {
-  Storage.configure()
-  return RecipeListScreen()
-
-}
+#if DEBUG
+  #Preview(traits: .sampleData) {
+    RecipeListScreen()
+  }
+#endif

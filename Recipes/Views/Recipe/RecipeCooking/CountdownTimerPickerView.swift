@@ -7,135 +7,90 @@
 
 import SwiftUI
 
+struct TimerDuration: Equatable {
+  static let maximumSeconds = 24 * 3600 - 1
+
+  var hours = 0
+  var minutes = 0
+  var seconds = 0
+
+  var totalSeconds: Int {
+    get { hours * 3600 + minutes * 60 + seconds }
+    set {
+      let value = min(max(newValue, 0), Self.maximumSeconds)
+      hours = value / 3600
+      minutes = value % 3600 / 60
+      seconds = value % 60
+    }
+  }
+
+  init(totalSeconds: Int = 0) {
+    self.totalSeconds = totalSeconds
+  }
+}
+
 struct CountdownTimerPickerView: View {
-  @Binding var hours: Int
-  @Binding var minutes: Int
-  @Binding var seconds: Int
+  @Binding var duration: TimerDuration
   let onStart: () -> Void
-  let close: () -> Void
-
-  private let hourOptions = Array(0...23)
-  private let minuteOptions = Array(0...59)
-  private let secondOptions = Array(0...59)
-
-  private var isStartDisabled: Bool {
-    hours == 0 && minutes == 0 && seconds == 0
-  }
-
-  private let labelOffset = 31.0
-
-  private func addMinutes(_ minutesToAdd: Int) {
-    let totalSeconds = hours * 3600 + minutes * 60 + seconds + (minutesToAdd * 60)
-    let newHours = totalSeconds / 3600
-    let remainingSeconds = totalSeconds % 3600
-    let newMinutes = remainingSeconds / 60
-    let newSeconds = remainingSeconds % 60
-
-    hours = min(newHours, 23)
-    minutes = newMinutes
-    seconds = newSeconds
-  }
+  let onCancel: () -> Void
 
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 0) {
-        pickerRow(title: "h", range: 0..<24, selection: $hours)
-        pickerRow(title: "min", range: 0..<60, selection: $minutes)
-        pickerRow(title: "s", range: 0..<60, selection: $seconds)
+        picker("Hours", unit: "h", range: 0..<24, selection: $duration.hours)
+        picker("Minutes", unit: "min", range: 0..<60, selection: $duration.minutes)
+        picker("Seconds", unit: "s", range: 0..<60, selection: $duration.seconds)
       }
 
-      // Quick action buttons
       HStack(spacing: 12) {
-        addButton(title: "+1 min", minutesToAdd: 1)
-        addButton(title: "+5 min", minutesToAdd: 5)
-        addButton(title: "+10 min", minutesToAdd: 10)
+        ForEach([1, 5, 10], id: \.self) { minutes in
+          Button {
+            withAnimation { duration.totalSeconds += minutes * 60 }
+          } label: {
+            Text("+\(minutes) min")
+              .padding(.vertical, 4)
+          }
+          .buttonStyle(.glass)
+          .buttonSizing(.flexible)
+        }
       }
       .padding(.bottom)
 
-      // Bottom action buttons
       HStack(spacing: 12) {
-        Button("Cancel") {
-          close()
-          resetPicker()
-        }
-        .buttonStyle(.glass)
-        .tint(.secondary)
-        .foregroundStyle(.secondary)
-        .controlSize(.large)
-        .buttonSizing(.flexible)
+        Button("Cancel", action: onCancel)
+          .buttonStyle(.glass)
+          .foregroundStyle(.secondary)
 
-        Button("Start") {
-          onStart()
-          resetPicker()
-        }
-        .buttonStyle(.glassProminent)
-        .foregroundStyle(isStartDisabled ? .secondary : Color.accentContrasting)
-        .controlSize(.large)
-        .buttonSizing(.flexible)
-        .disabled(isStartDisabled)
+        Button("Start", action: onStart)
+          .buttonStyle(.glassProminent)
+          .foregroundStyle(duration.totalSeconds == 0 ? .secondary : Color.accentContrasting)
+          .disabled(duration.totalSeconds == 0)
       }
+      .controlSize(.large)
+      .buttonSizing(.flexible)
     }
   }
 
-  private func pickerRow(title: String, range: Range<Int>, selection: Binding<Int>) -> some View {
+  private func picker(
+    _ title: LocalizedStringKey, unit: LocalizedStringKey, range: Range<Int>,
+    selection: Binding<Int>
+  ) -> some View {
     Picker(title, selection: selection) {
-      ForEach(range, id: \.self) {
-        Text("\($0)")
-      }
-      .background(.clear)
+      ForEach(range, id: \.self) { Text("\($0)") }
     }
     .pickerStyle(.wheel)
-    .tint(.white)
     .overlay {
-      Text(title)
+      Text(unit)
         .fontWeight(.semibold)
-        .frame(width: labelOffset + 5, alignment: .leading)
-        .offset(x: labelOffset)
+        .frame(width: 36, alignment: .leading)
+        .offset(x: 31)
+        .accessibilityHidden(true)
     }
-    .sensoryFeedback(.decrease, trigger: selection.wrappedValue) { old, new in
-      new < old
-    }
-    .sensoryFeedback(.increase, trigger: selection.wrappedValue) { old, new in
-      new > old
-    }
-  }
-
-  private func addButton(title: String, minutesToAdd: Int) -> some View {
-    Button {
-      withAnimation {
-        addMinutes(minutesToAdd)
-      }
-    } label: {
-      Text(title)
-        .padding(.vertical, 4)
-    }
-    .buttonStyle(.glass)
-    .controlSize(.regular)
-    .buttonSizing(.flexible)
-  }
-
-  private func resetPicker() {
-    Task {
-      try await Task.sleep(for: .milliseconds(200))
-      hours = 0
-      minutes = 0
-      seconds = 0
-    }
+    .sensoryFeedback(trigger: selection.wrappedValue) { $1 > $0 ? .increase : .decrease }
   }
 }
 
 #Preview {
-  @Previewable @State var hours = 0
-  @Previewable @State var minutes = 5
-  @Previewable @State var seconds = 30
-
-  CountdownTimerPickerView(
-    hours: $hours,
-    minutes: $minutes,
-    seconds: $seconds,
-    onStart: {
-      print("Timer started: \(hours)h \(minutes)m \(seconds)s")
-    },
-    close: {}
-  )
+  @Previewable @State var duration = TimerDuration(totalSeconds: 330)
+  CountdownTimerPickerView(duration: $duration, onStart: {}, onCancel: {})
 }

@@ -5,126 +5,46 @@
 //  Created by Eliott on 2025-11-11.
 //
 
-import SQLiteData
 import SwiftUI
 import WebKit
 
+/// Edits a saved recipe, with the page it came from in a sheet to compare against.
 struct RecipeEditScreen: View {
+  private static let collapsedDetent = PresentationDetent.fraction(0.1)
+
   @State var recipeDetails: RecipeDetails
-
-  @Environment(\.dismiss) private var dismiss
-  @Dependency(\.defaultDatabase) private var database
-
-  @State private var error: Error?
-
-  @State private var initialRecipeImportWebsiteURL: URL? = nil
-  @State private var selectedDetent: PresentationDetent = .fraction(0.1)
+  @State private var website: URL?
+  @State private var selectedDetent = collapsedDetent
   @State private var websitePage = WebPage()
 
-  private var isWebsiteSheetExpanded: Bool {
-    selectedDetent != .fraction(0.1)
-  }
-
-  init(recipeDetails: RecipeDetails) {
-    self.recipeDetails = recipeDetails
-  }
-
   var body: some View {
-    NavigationStack {
-      RecipeEditFormView(recipeDetails: $recipeDetails)
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) {
-            Button(role: .close) {
-              dismiss()
-            }
-          }
-          ToolbarItem(placement: .primaryAction) {
-            Button("Update", action: updateRecipe)
-              .buttonStyle(.glassProminent)
-          }
+    RecipeFormScreen(
+      title: "Edit Recipe", saveTitle: "Update", recipeDetails: $recipeDetails
+    )
+    // Keeps the end of the form above the collapsed website sheet.
+    .safeAreaPadding(.bottom, website == nil ? 0 : 70)
+    .sheet(item: $website) { _ in
+      Group {
+        if selectedDetent == Self.collapsedDetent {
+          Label("Original Website", systemImage: "safari.fill")
+        } else {
+          WebView(websitePage)
         }
-        .environment(\.editMode, .constant(.active))
-        .navigationTitle("Edit Recipe")
-        .navigationBarTitleDisplayMode(.inline)
-        // MARK: Space for bottom sheet to not overlap content
-        .safeAreaBar(edge: .bottom) {
-          VStack {}
-            .padding(.bottom, 70)
-        }
-        .sheet(item: $initialRecipeImportWebsiteURL) { url in
-          Group {
-            if isWebsiteSheetExpanded {
-              WebView(websitePage)
-            } else {
-              VStack {
-                Label("Original Website", systemImage: "safari.fill")
-              }
-            }
-          }
-          .interactiveDismissDisabled()
-          .presentationBackgroundInteraction(.enabled)
-          .presentationDetents([.fraction(0.1), .medium, .large], selection: $selectedDetent)
-        }
-
+      }
+      .interactiveDismissDisabled()
+      .presentationBackgroundInteraction(.enabled)
+      .presentationDetents([Self.collapsedDetent, .medium, .large], selection: $selectedDetent)
     }
     .onAppear {
-      if let website = recipeDetails.recipe.website, let url = URL(string: website) {
-        initialRecipeImportWebsiteURL = url
-        websitePage.load(url)
-      }
-    }
-
-  }
-
-  // MARK: - Update Recipe
-  private func updateRecipe() {
-    let normalized = recipeDetails.normalized()
-    do {
-      try database.write { db in
-        try Recipe.update {
-          $0.name = normalized.recipe.name
-          $0.servings = normalized.recipe.servings
-          $0.prepTimeMinutes = normalized.recipe.prepTimeMinutes
-          $0.cookTimeMinutes = normalized.recipe.cookTimeMinutes
-        }
-        .where { $0.id.eq(normalized.recipe.id) }
-        .execute(db)
-
-        // MARK: Replace ingredients
-        try RecipeIngredient.delete()
-          .where { $0.recipeId.eq(normalized.recipe.id) }
-          .execute(db)
-        for ingredient in normalized.ingredients {
-          try RecipeIngredient.insert { ingredient }.execute(db)
-        }
-
-        // MARK: Replace instructions
-        try RecipeInstruction.delete()
-          .where { $0.recipeId.eq(normalized.id) }
-          .execute(db)
-        for instruction in normalized.instructions {
-          try RecipeInstruction.insert { instruction }.execute(db)
-        }
-      }
-
-      dismiss()
-    } catch {
-      self.error = error
+      guard let url = recipeDetails.recipe.websiteURL else { return }
+      website = url
+      websitePage.load(url)
     }
   }
 }
 
-#Preview {
-  let recipeDetails = Storage.configure { database in
-    return try database.read { db in
-      print("FETCHING RECIPE FOR PREVIEW")
-      let recipe = try Recipe.all.fetchOne(db)
-      guard let recipe else { fatalError("No recipe found. Seed the database first.") }
-      let results = try RecipeDetails.FetchKeyRequest(recipeId: recipe.id).fetch(db)
-      return RecipeDetails(
-        recipe: recipe, ingredients: results.ingredients, instructions: results.instructions)
-    }
+#if DEBUG
+  #Preview(traits: .sampleData) {
+    RecipeEditScreen(recipeDetails: SampleRecipes.risotto)
   }
-
-  RecipeEditScreen(recipeDetails: recipeDetails)
-}
+#endif

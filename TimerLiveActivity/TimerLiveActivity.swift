@@ -22,7 +22,7 @@ struct TimerLiveActivity: Widget {
         DynamicIslandExpandedRegion(.leading) {
           HStack(spacing: 8) {
             if let id = context.attributes.metadata?.alarmID,
-              let image = ImageManager.loadLiveActivityImage(for: id)
+              let image = TimerImages.load(for: id)
             {
               image
                 .resizable()
@@ -56,7 +56,7 @@ struct TimerLiveActivity: Widget {
 
               Spacer()
 
-              if let alarmID = context.attributes.metadata?.alarmID.uuidString {
+              if let alarmID = context.attributes.metadata?.alarmID {
                 CancelButton(alarmID: alarmID)
               }
             }
@@ -67,7 +67,7 @@ struct TimerLiveActivity: Widget {
       } compactLeading: {
         HStack(spacing: 4) {
           if let id = context.attributes.metadata?.alarmID,
-            let image = ImageManager.loadLiveActivityImage(for: id)
+            let image = TimerImages.load(for: id)
           {
             image
               .resizable()
@@ -106,7 +106,7 @@ struct TimerLiveActivity: Widget {
       VStack(spacing: 6) {
         // MARK: Image and Step
         HStack(spacing: 12) {
-          if let image = ImageManager.loadLiveActivityImage(for: metadata.alarmID) {
+          if let image = TimerImages.load(for: metadata.alarmID) {
             image
               .resizable()
               .scaledToFill()
@@ -145,7 +145,7 @@ struct TimerLiveActivity: Widget {
           }
           .frame(maxWidth: .infinity)
 
-          CancelButton(alarmID: metadata.alarmID.uuidString)
+          CancelButton(alarmID: metadata.alarmID)
         }
       }
       .padding(.all, 16)
@@ -166,7 +166,7 @@ struct TimerLiveActivity: Widget {
     Group {
       switch state.mode {
       case .countdown(let countdown):
-        Text(timerInterval: Date.now...countdown.fireDate, countsDown: true)
+        Text(timerInterval: .countdown(to: countdown.fireDate), countsDown: true)
       case .paused(let state):
         let remaining = Duration.seconds(
           state.totalCountdownDuration - state.previouslyElapsedDuration)
@@ -198,7 +198,7 @@ struct AlarmProgressView: View {
       switch mode {
       case .countdown(let countdown):
         ProgressView(
-          timerInterval: Date.now...countdown.fireDate,
+          timerInterval: .countdown(to: countdown.fireDate),
           countsDown: true,
           label: { EmptyView() },
           currentValueLabel: { EmptyView() }
@@ -223,7 +223,7 @@ struct AlarmProgressView: View {
 }
 
 private struct CancelButton: View {
-  let alarmID: String
+  let alarmID: UUID
 
   var body: some View {
     Button(intent: CancelTimerIntent(alarmID: alarmID)) {

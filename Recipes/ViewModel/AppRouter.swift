@@ -5,14 +5,12 @@
 //  Created by Eliott on 2025-11-05.
 //
 
-import Dependencies
 import SQLiteData
 import SwiftUI
 import SwiftUINavigation
-import os
 
 @MainActor @Observable
-public final class AppRouter {
+final class AppRouter {
   static let shared = AppRouter()
 
   enum Tab {
@@ -49,10 +47,6 @@ public final class AppRouter {
     navigationPath = NavigationPath()
   }
 
-  func back() {
-    navigationPath.removeLast()
-  }
-
   func navigateToRecipe(_ recipeId: Recipe.ID, cookingStep: Int? = nil) {
     @Dependency(\.defaultDatabase) var database
     let recipeExists = withErrorReporting {
@@ -64,13 +58,13 @@ public final class AppRouter {
 
     guard let recipeExists else { return }
     guard recipeExists else {
-      TimerManager.shared.cleanupTimersForRecipe(recipeId)
+      TimerManager.shared.cancelTimers(for: recipeId)
       return
     }
 
+    destination = nil
     selectedTab = .recipeList
-    navigationPath = NavigationPath()
-    navigationPath.append(recipeId)
+    navigationPath = NavigationPath([recipeId])
 
     if let step = cookingStep {
       openCookingScreen(for: recipeId, step: step)
@@ -88,8 +82,6 @@ public final class AppRouter {
   @discardableResult
   func handleDeepLink(_ url: URL) -> Bool {
     guard url.scheme == Constants.urlScheme else { return false }
-
-    logger.info("🚧 Handling deep link URL: \(url.absoluteString)")
 
     // Expected format: recipes://recipe/{recipeID}?step={instructionStep}
     guard url.host == "recipe" else { return false }
@@ -114,5 +106,3 @@ public final class AppRouter {
     return true
   }
 }
-
-private let logger = Logger(subsystem: "com.develiott.Recipes", category: "AppRouter")

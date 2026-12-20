@@ -26,10 +26,9 @@ struct RecipesAPI: Sendable {
     case sandbox, production
   }
 
-  struct InboxItem {
+  struct InboxItem: Decodable {
     let id: UUID
-    /// A schema.org `Recipe` object.
-    let recipe: [String: Any]
+    let recipe: SchemaRecipe
   }
 
   var token: String?
@@ -71,14 +70,7 @@ struct RecipesAPI: Sendable {
 
   func inbox() async throws -> [InboxItem] {
     let response = try await send("GET", "v1/inbox")
-    let object = try JSONSerialization.jsonObject(with: response) as? [String: Any]
-    let items = object?["items"] as? [[String: Any]] ?? []
-    return items.compactMap { item in
-      guard let id = (item["id"] as? String).flatMap(UUID.init(uuidString:)),
-        let recipe = item["recipe"] as? [String: Any]
-      else { return nil }
-      return InboxItem(id: id, recipe: recipe)
-    }
+    return try JSONDecoder().decode([String: [InboxItem]].self, from: response)["items"] ?? []
   }
 
   func acknowledge(_ id: UUID) async throws {

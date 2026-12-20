@@ -8,31 +8,19 @@
 import SwiftUI
 
 struct ContentView: View {
-  private var appRouter = AppRouter.shared
-
   var body: some View {
-    @Bindable var appRouter = appRouter
+    @Bindable var appRouter = AppRouter.shared
 
     TabView(selection: $appRouter.selectedTab) {
-      Tab(value: AppRouter.Tab.recipeList) {
-        RecipeListScreen()
-      } label: {
-        Label("Recipes", systemImage: "book.pages")
-      }
-
-      Tab(value: AppRouter.Tab.settings) {
-        SettingsScreen()
-      } label: {
-        Label("Settings", systemImage: "gear")
-      }
-
+      Tab("Recipes", systemImage: "book.pages", value: .recipeList) { RecipeListScreen() }
+      Tab("Settings", systemImage: "gear", value: .settings) { SettingsScreen() }
     }
+    .toastPresenter()
   }
 }
 
-#Preview {
-  Storage.configure()
-  return Group {
+#if DEBUG
+  #Preview(traits: .sampleData) {
     ContentView()
   }
-}
+#endif

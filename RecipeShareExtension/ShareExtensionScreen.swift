@@ -21,11 +21,17 @@ struct ShareExtensionScreen: View {
   }
   @State private var phase: Phase = .importing
 
-  private var importManager = RecipeImportManager()
+  private let importer = RecipeImporter()
 
-  init(context: NSExtensionContext, openURL: @escaping (URL) -> Void) {
+  init(
+    context: NSExtensionContext, storage: Result<Void, any Error>,
+    openURL: @escaping (URL) -> Void
+  ) {
     self.context = context
     self.openURL = openURL
+    if case .failure(let error) = storage {
+      _phase = State(initialValue: .error(error.localizedDescription))
+    }
   }
 
   var body: some View {
@@ -41,7 +47,8 @@ struct ShareExtensionScreen: View {
           loadInitialShare(from: context)
         }
       case .imported(let extractedRecipeDetail):
-        RecipeImportScreen(recipeDetails: extractedRecipeDetail) {
+        AddRecipeScreen(recipeDetails: extractedRecipeDetail) {
+          Storage.noteChangesFromExtension()
           context.completeRequest(returningItems: nil)
         }
       case .needsMuse(let url):
@@ -105,11 +112,11 @@ struct ShareExtensionScreen: View {
         if let sharedHTML = shared.html {
           html = sharedHTML
         } else if let url = shared.url {
-          html = try await importManager.fetchHTML(from: url)
+          html = try await importer.html(from: url)
         } else {
           throw ShareImportFailure.missingHTML
         }
-        phase = .imported(try await importManager.extractRecipe(from: html, sourceURL: shared.url))
+        phase = .imported(try await importer.recipe(inHTML: html, sourceURL: shared.url))
       } catch {
         guard let url = shared.url else { throw error }
         phase = .needsMuse(url)
@@ -187,19 +194,18 @@ struct ShareExtensionScreen: View {
     var errorDescription: String? {
       switch self {
       case .missingHTML:
-        return
-          "Please share again after the page finishes loading."
+        return String(localized: "Please share again after the page finishes loading.")
       case .emptyPayload:
-        return "The shared item did not include any content."
+        return String(localized: "The shared item did not include any content.")
       case .itemProvider(let error):
         if let localized = error as? LocalizedError,
           let description = localized.errorDescription
         {
           return description
         }
-        return "Failed to read the shared content."
+        return String(localized: "Failed to read the shared content.")
       case .invalidURL:
-        return "The shared item does not contain a link."
+        return String(localized: "The shared item does not contain a link.")
       }
     }
   }

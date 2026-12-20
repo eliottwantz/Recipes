@@ -6,34 +6,53 @@
 //
 
 import IssueReporting
+import SQLiteData
 import SwiftUI
+import os
 
 @main
 struct RecipesApp: App {
   @UIApplicationDelegateAdaptor private var appDelegate: AppDelegate
   @Environment(\.scenePhase) private var scenePhase
+  private let storageError: (any Error)?
 
   init() {
     // Tests run inside the app, but set up their own database.
-    guard !isTesting else { return }
-    Storage.configure()
-    Task.detached {
-      await TimerManager.shared.cleanupExpiredTimers()
+    guard !isTesting else {
+      storageError = nil
+      return
+    }
+    do {
+      try Storage.bootstrap(startsSync: true)
+      storageError = nil
+    } catch {
+      logger.fault("Could not open the database: \(error)")
+      storageError = error
     }
   }
 
   var body: some Scene {
     WindowGroup {
-      if !isTesting {
+      if let storageError {
+        ContentUnavailableView(
+          "Your recipes could not be opened",
+          systemImage: "exclamationmark.triangle",
+          description: Text(storageError.localizedDescription)
+        )
+      } else if !isTesting {
         ContentView()
-          .onOpenURL { url in
-            AppRouter.shared.handleDeepLink(url)
-          }
+          .onOpenURL { AppRouter.shared.handleDeepLink($0) }
+          .task { await TimerManager.shared.observeAlarms() }
       }
     }
     .onChange(of: scenePhase, initial: true) { _, phase in
-      guard phase == .active, !isTesting else { return }
-      Task { await RecipeInbox.shared.importPending() }
+      guard phase == .active, storageError == nil, !isTesting else { return }
+      Task {
+        await Storage.sendChangesFromExtension()
+        await RecipeInbox.shared.importPending()
+      }
     }
   }
 }
+
+private let logger = Logger(subsystem: Constants.bundleID, category: "App")

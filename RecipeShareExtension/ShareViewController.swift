@@ -9,14 +9,16 @@ import SwiftUI
 import UIKit
 
 final class ShareViewController: UIViewController {
+  private static let storage = Result { try Storage.bootstrap(startsSync: false) }
+
   override func viewDidLoad() {
     super.viewDidLoad()
 
-    ShareExtensionBootstrap.configure()
-
     view.backgroundColor = .systemBackground
     guard let context = extensionContext else { return }
-    let rootView = ShareExtensionScreen(context: context) { [weak self] url in
+    // The process can outlive one share, and the database only has to be opened once.
+    let storage = Self.storage
+    let rootView = ShareExtensionScreen(context: context, storage: storage) { [weak self] url in
       self?.open(url)
     }
 

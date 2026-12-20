@@ -8,12 +8,12 @@
 import SwiftUI
 
 struct FormIntegerPickerLabeledContent: View {
-  let labelText: String
+  let labelText: LocalizedStringKey
   @Binding var amount: Int
 
   @State private var isPresented = false
 
-  init(_ labelText: String, amount: Binding<Int>) {
+  init(_ labelText: LocalizedStringKey, amount: Binding<Int>) {
     self.labelText = labelText
     self._amount = amount
 
@@ -35,10 +35,10 @@ struct FormIntegerPickerLabeledContent: View {
 }
 
 private struct AmountPicker: View {
-  let titleKey: String
+  let titleKey: LocalizedStringKey
   @Binding var amount: Int
 
-  init(_ titleKey: String, amount: Binding<Int>) {
+  init(_ titleKey: LocalizedStringKey, amount: Binding<Int>) {
     self.titleKey = titleKey
     self._amount = amount
   }
@@ -50,9 +50,7 @@ private struct AmountPicker: View {
           .tag(value)
       }
     }
-    #if os(iOS)
-      .pickerStyle(.wheel)
-    #endif
+    .pickerStyle(.wheel)
     .clipped()
   }
 }

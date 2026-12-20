@@ -7,9 +7,6 @@
 
 import AlarmKit
 import Foundation
-import SwiftUI
-import UniformTypeIdentifiers
-import os
 
 struct CookingAlarmMetadata: AlarmMetadata {
   let alarmID: UUID
