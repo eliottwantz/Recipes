@@ -19,7 +19,12 @@ final class AppRouter {
   }
 
   var selectedTab: Tab = .recipeList
-  var navigationPath = NavigationPath()
+  var path: [Route] = []
+
+  /// Its own type, because a list treats links to the type of its selection as selecting a row.
+  enum Route: Hashable {
+    case recipe(Recipe.ID)
+  }
 
   var destination: Destination?
 
@@ -44,7 +49,7 @@ final class AppRouter {
   private init() {}
 
   func popToRoot() {
-    navigationPath = NavigationPath()
+    path = []
   }
 
   func navigateToRecipe(_ recipeId: Recipe.ID, cookingStep: Int? = nil) {
@@ -64,7 +69,7 @@ final class AppRouter {
 
     destination = nil
     selectedTab = .recipeList
-    navigationPath = NavigationPath([recipeId])
+    path = [.recipe(recipeId)]
 
     if let step = cookingStep {
       openCookingScreen(for: recipeId, step: step)

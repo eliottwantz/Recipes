@@ -32,9 +32,13 @@ struct RecipeListScreen: View {
   var body: some View {
     @Bindable var appRouter = AppRouter.shared
 
-    NavigationStack(path: $appRouter.navigationPath) {
+    NavigationStack(path: $appRouter.path) {
       RecipeListView(recipes: recipes, isSearching: !searchText.isEmpty, selection: $selection)
-        .navigationDestination(for: Recipe.ID.self) { RecipeDetailScreen(recipeId: $0) }
+        .navigationDestination(for: AppRouter.Route.self) { route in
+          switch route {
+          case .recipe(let id): RecipeDetailScreen(recipeId: id)
+          }
+        }
         .navigationTitle("All recipes")
         .toolbarTitleDisplayMode(.inlineLarge)
         .searchable(text: $searchText)

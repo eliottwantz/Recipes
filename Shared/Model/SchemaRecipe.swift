@@ -27,6 +27,8 @@ struct SchemaRecipe: Equatable, Sendable {
   var ingredients: [String] = []
   var steps: [Step] = []
   var nutrition: Nutrition?
+  /// When the recipe was added to the app, if it was exported from it.
+  var dateCreated: Date?
   /// The user's own notes, which schema.org has no property for.
   var notes: String?
 }
@@ -55,6 +57,7 @@ extension SchemaRecipe: Decodable {
     }
     url = json["url"]?.string
     notes = json[Self.notesKey]?.string
+    dateCreated = json["dateCreated"]?.string.flatMap { try? Date($0, strategy: Self.dateStyle) }
     category = list("recipeCategory")
     cuisine = list("recipeCuisine")
     keywords = list("keywords")
@@ -144,6 +147,7 @@ extension Nutrition {
 extension SchemaRecipe: Encodable {
   private static let idPrefix = "urn:uuid:"
   private static let notesKey = "recipes:notes"
+  private static let dateStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
   private struct Key: CodingKey {
     let stringValue: String
@@ -180,6 +184,7 @@ extension SchemaRecipe: Encodable {
     try set("prepTime", prepMinutes.map(Self.duration))
     try set("cookTime", cookMinutes.map(Self.duration))
     try set("totalTime", totalMinutes.map(Self.duration))
+    try set("dateCreated", dateCreated?.formatted(Self.dateStyle))
     try set("recipeIngredient", ingredients)
     try set(Self.notesKey, notes)
 

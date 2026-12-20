@@ -9,8 +9,9 @@ struct RecipeImporter: Sendable {
     guard var source = Self.schemaRecipe(inHTML: html) else { throw ImportError.noRecipe }
     guard source.name != nil else { throw ImportError.noName }
     source.url = sourceURL?.absoluteString ?? source.url
-    // The page's identifiers are its own business.
+    // These describe the page, not the user's copy.
     source.id = nil
+    source.dateCreated = nil
     return await details(for: source)
   }
 

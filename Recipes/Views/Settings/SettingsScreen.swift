@@ -6,7 +6,9 @@
 //
 
 import AuthenticationServices
+import SQLiteData
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsScreen: View {
   @Environment(\.colorScheme) private var colorScheme
@@ -20,6 +22,9 @@ struct SettingsScreen: View {
   @State private var confirmsAccountDeletion = false
   @State private var isWorking = false
   @State private var errorMessage: String?
+  @State private var showsFileImporter = false
+  @State private var importedCount: Int?
+  @Dependency(\.defaultDatabase) private var database
 
   var body: some View {
     NavigationStack {
@@ -31,6 +36,7 @@ struct SettingsScreen: View {
         } else {
           signInSection
         }
+        librarySection
       }
       .navigationTitle("Settings")
       .disabled(isWorking)
@@ -40,14 +46,7 @@ struct SettingsScreen: View {
         guard account.isSignedIn else { return }
         hasMuseKey = try? await account.api.hasMuseKey()
       }
-      .alert(
-        "Something went wrong",
-        isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-      ) {
-        Button("OK") {}
-      } message: {
-        Text(errorMessage ?? "")
-      }
+      .errorAlert("Something went wrong", message: $errorMessage)
     }
   }
 
@@ -122,6 +121,37 @@ struct SettingsScreen: View {
       } else {
         Text("This isn't a muse.ai link.").foregroundStyle(.red)
       }
+    }
+  }
+
+  private var librarySection: some View {
+    Section {
+      ShareLink(
+        item: RecipeExport(contents: .library), preview: SharePreview("Recipes")
+      ) {
+        Text("Export all recipes")
+      }
+      Button("Import recipes") { showsFileImporter = true }
+        .fileImporter(isPresented: $showsFileImporter, allowedContentTypes: [.json]) { result in
+          restore(from: result)
+        }
+    } header: {
+      Text("Library")
+    } footer: {
+      if let importedCount {
+        Text("\(importedCount) recipes added.")
+      } else {
+        Text("Exports use the schema.org recipe format, which other apps can read.")
+      }
+    }
+  }
+
+  private func restore(from result: Result<URL, any Error>) {
+    perform {
+      let url = try result.get()
+      let isScoped = url.startAccessingSecurityScopedResource()
+      defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+      importedCount = try await RecipeBackup.restore(from: url, into: database)
     }
   }
 

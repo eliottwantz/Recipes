@@ -1,0 +1,108 @@
+import CoreTransferable
+import Foundation
+import SQLiteData
+import UniformTypeIdentifiers
+
+/// Recipes as a schema.org JSON-LD file, with their photos inside it.
+struct RecipeExport: Transferable {
+  enum Contents {
+    case library
+    /// Leaves out the user's notes, because it is likely to be sent to someone else.
+    case recipe(Recipe)
+  }
+
+  let contents: Contents
+
+  static var transferRepresentation: some TransferRepresentation {
+    FileRepresentation(exportedContentType: .json) { export in
+      @Dependency(\.defaultDatabase) var database
+      return SentTransferredFile(try await export.write(from: database))
+    }
+  }
+
+  /// Writes one recipe at a time, since a library full of photos might not fit in memory.
+  @concurrent
+  func write(from database: any DatabaseReader) async throws -> URL {
+    let ids: [Recipe.ID]
+    let filename: String
+    switch contents {
+    case .library:
+      ids = try await database.read { try Recipe.order(by: \.name).select(\.id).fetchAll($0) }
+      filename = "Recipes \(Date.now.formatted(.iso8601.year().month().day()))"
+    case .recipe(let recipe):
+      ids = [recipe.id]
+      filename = recipe.name.replacing(#/[/:\\]/#, with: "-")
+    }
+
+    let directory = URL.temporaryDirectory.appending(component: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let url = directory.appending(component: "\(filename).json")
+    try Data().write(to: url)
+    let file = try FileHandle(forWritingTo: url)
+    defer { try? file.close() }
+
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    var isFirst = true
+    if case .library = contents { try file.write(contentsOf: Data("[\n".utf8)) }
+    for id in ids {
+      guard
+        let details = try await database.read({ try RecipeDetails.Request(id: id).fetch($0) })
+      else { continue }
+      var recipe = SchemaRecipe(details, includesPhotos: true)
+      if case .recipe = contents { recipe.notes = nil }
+      if !isFirst { try file.write(contentsOf: Data(",\n".utf8)) }
+      isFirst = false
+      try file.write(contentsOf: encoder.encode(recipe))
+    }
+    if case .library = contents { try file.write(contentsOf: Data("\n]\n".utf8)) }
+    return url
+  }
+}
+
+enum RecipeBackup {
+  /// Adds the recipes of a file that aren't in the library yet.
+  /// - Returns: How many were added.
+  @concurrent
+  static func restore(from url: URL, into database: any DatabaseWriter) async throws -> Int {
+    let data = try Data(contentsOf: url, options: .mappedIfSafe)
+    var found = false
+    var added = 0
+    for part in parts(of: data) {
+      for json in (try? JSONDecoder().decode(JSONValue.self, from: part))?.elements ?? [] {
+        let source = SchemaRecipe(json)
+        guard source.name != nil else { continue }
+        found = true
+
+        if let id = source.id {
+          let exists = try await database.read { try Recipe.find(id).fetchOne($0) != nil }
+          if exists { continue }
+        }
+        let details = await RecipeImporter().details(for: source)
+        try await database.write { try details.save(in: $0) }
+        added += 1
+      }
+    }
+    guard found else { throw RestoreError.noRecipes }
+    return added
+  }
+
+  /// The app writes one recipe per line, so its own files can be read without decoding every
+  /// photo at once. Any other JSON is read as a whole.
+  private static func parts(of data: Data) -> [Data] {
+    let lines = data.split(separator: UInt8(ascii: "\n"))
+    guard lines.count > 2, lines.first == Data("[".utf8), lines.last == Data("]".utf8),
+      lines[1].first == UInt8(ascii: "{"),
+      lines.dropFirst().dropLast(2).allSatisfy({ $0.suffix(2) == Data("},".utf8) })
+    else { return [data] }
+    return lines.dropFirst().dropLast().map {
+      $0.last == UInt8(ascii: ",") ? $0.dropLast() : $0
+    }
+  }
+
+  enum RestoreError: LocalizedError {
+    case noRecipes
+
+    var errorDescription: String? { String(localized: "This file has no recipes.") }
+  }
+}

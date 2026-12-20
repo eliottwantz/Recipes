@@ -67,6 +67,12 @@ struct RecipeDetailScreen: View {
         Button("Edit Recipe", systemImage: "pencil") {
           AppRouter.shared.destination = .editRecipe(recipeDetails)
         }
+        ShareLink(
+          item: RecipeExport(contents: .recipe(recipeDetails.recipe)),
+          preview: SharePreview(recipeDetails.recipe.name)
+        ) {
+          Label("Export recipe", systemImage: "square.and.arrow.up")
+        }
         Section {
           Button("Delete recipe", systemImage: "trash", role: .destructive) {
             confirmsDeletion = true

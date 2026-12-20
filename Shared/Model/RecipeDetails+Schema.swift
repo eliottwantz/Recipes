@@ -30,7 +30,8 @@ extension RecipeDetails {
         cookTimeMinutes: source.cookMinutes
           ?? source.totalMinutes.map { max(0, $0 - prepMinutes) } ?? 0,
         nutrition: source.nutrition,
-        notes: source.notes
+        notes: source.notes,
+        createdAt: source.dateCreated ?? .now
       ),
       ingredients: source.ingredients.enumerated().map { index, text in
         RecipeIngredient(
@@ -70,6 +71,7 @@ extension SchemaRecipe {
       ingredients: details.ingredients.map(\.text),
       steps: details.instructions.map { Step(section: $0.section, text: $0.text) },
       nutrition: recipe.nutrition,
+      dateCreated: recipe.createdAt,
       notes: recipe.notes
     )
   }

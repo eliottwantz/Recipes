@@ -5,96 +5,53 @@
 //  Created by Eliott on 2025-12-31.
 //
 
-@preconcurrency import AVFoundation
-import Foundation
+import AVFoundation
 import Speech
 
-/// Manages AVAudioEngine on a dedicated background thread to avoid MainActor dispatch issues
-/// This class is intentionally not MainActor-isolated to allow audio operations on background threads
-final class AudioEngineController: @unchecked Sendable {
-  private let engine: AVAudioEngine
-  private let converter: AVAudioConverter?
+/// Feeds the microphone to a speech analyzer until stopped. Audio arrives on its own thread.
+final class AudioEngineController {
+  private let engine = AVAudioEngine()
+  private let input: AsyncStream<AnalyzerInput>.Continuation
 
-  private init(engine: AVAudioEngine, converter: AVAudioConverter?) {
-    self.engine = engine
-    self.converter = converter
-  }
+  init(format: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation) throws {
+    self.input = input
+    let microphone = engine.inputNode
+    let microphoneFormat = microphone.outputFormat(forBus: 0)
+    // The format is empty when there is no usable microphone.
+    guard microphoneFormat.sampleRate > 0,
+      let converter = AVAudioConverter(from: microphoneFormat, to: format)
+    else { throw SpeechError.noMicrophone }
 
-  /// Start the audio engine on a background thread
-  static func start(
-    analyzerFormat: AVAudioFormat,
-    continuation: AsyncStream<AnalyzerInput>.Continuation
-  ) throws -> AudioEngineController {
-    let engine = AVAudioEngine()
-    let inputNode = engine.inputNode
-    let inputFormat = inputNode.outputFormat(forBus: 0)
-
-    // Create converter if formats don't match
-    var converter: AVAudioConverter?
-    if inputFormat != analyzerFormat {
-      converter = AVAudioConverter(from: inputFormat, to: analyzerFormat)
+    microphone.installTap(onBus: 0, bufferSize: 4096, format: microphoneFormat) { buffer, _ in
+      guard let converted = Self.convert(buffer, with: converter) else { return }
+      input.yield(AnalyzerInput(buffer: converted))
     }
-
-    // Install tap on input node
-    inputNode.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { buffer, _ in
-      processAudioBuffer(
-        buffer,
-        converter: converter,
-        targetFormat: analyzerFormat,
-        continuation: continuation
-      )
-    }
-
     engine.prepare()
     try engine.start()
-
-    let controller = AudioEngineController(engine: engine, converter: converter)
-    return controller
-
   }
 
-  /// Stop the audio engine
-  func stop() async {
+  func stop() {
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()
+    input.finish()
   }
 
-  private static func processAudioBuffer(
-    _ buffer: AVAudioPCMBuffer,
-    converter: AVAudioConverter?,
-    targetFormat: AVAudioFormat,
-    continuation: AsyncStream<AnalyzerInput>.Continuation
-  ) {
-    let convertedBuffer: AVAudioPCMBuffer
+  private static func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter)
+    -> AVAudioPCMBuffer?
+  {
+    let ratio = converter.outputFormat.sampleRate / buffer.format.sampleRate
+    let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 1
+    guard
+      let output = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity)
+    else { return nil }
 
-    if let converter {
-      // Convert buffer to analyzer format
-      guard
-        let outputBuffer = AVAudioPCMBuffer(
-          pcmFormat: targetFormat,
-          frameCapacity: AVAudioFrameCount(
-            targetFormat.sampleRate * Double(buffer.frameLength) / buffer.format.sampleRate)
-        )
-      else { return }
-
-      var error: NSError?
-      let status = converter.convert(to: outputBuffer, error: &error) { _, outStatus in
-        outStatus.pointee = .haveData
-        return buffer
-      }
-
-      guard status != .error, error == nil else {
-        print(
-          "SpeechRecognizer: Audio conversion error - \(error?.localizedDescription ?? "unknown")")
-        return
-      }
-
-      convertedBuffer = outputBuffer
-    } else {
-      convertedBuffer = buffer
+    // The converter asks again when it wants more, and giving it the same buffer repeats audio.
+    nonisolated(unsafe) var pending: AVAudioPCMBuffer? = buffer
+    let status = converter.convert(to: output, error: nil) { _, status in
+      defer { pending = nil }
+      status.pointee = pending == nil ? .noDataNow : .haveData
+      return pending
     }
-
-    let input = AnalyzerInput(buffer: convertedBuffer)
-    continuation.yield(input)
+    return status == .error || output.frameLength == 0 ? nil : output
   }
 }

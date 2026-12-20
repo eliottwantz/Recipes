@@ -6,7 +6,7 @@
 import Foundation
 import UIKit
 
-/// Hands a link over to Muse. Muse has no documented way to prefill a message, so the request is
+/// Hands a request over to Muse. Muse has no documented way to prefill a message, so the request is
 /// copied and the user's extraction thread is opened for them to paste it into.
 enum MuseLink {
   private static let threadKey = "museThreadURL"
@@ -27,9 +27,20 @@ enum MuseLink {
     return url
   }
 
-  @MainActor static func copyRequest(for link: URL) {
+  static func copyRequest(for link: URL) {
     UIPasteboard.general.string = String(
       localized: "Extract this recipe and add it to my Recipes app: \(link.absoluteString)")
+  }
+
+  static func copyRequest(forIngredients ingredients: String) {
+    UIPasteboard.general.string = String(
+      localized:
+        """
+        I have these ingredients: \(ingredients)
+
+        Find 3 to 5 recipes online that use most of them, with links. Then add the ones I choose \
+        to my Recipes app.
+        """)
   }
 
   /// Video and social sites never embed recipe data, so there is no point downloading the page.

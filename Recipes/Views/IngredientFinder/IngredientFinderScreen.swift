@@ -5,326 +5,167 @@
 //  Created by Eliott on 2025-12-31.
 //
 
+import SQLiteData
 import SwiftUI
 
+/// Finds recipes for the ingredients the user has, in the library and with Muse.
 struct IngredientFinderScreen: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
 
+  @State private var ingredients = ""
+  /// What was in the field before speaking, which the transcript is added to.
+  @State private var textBeforeSpeech = ""
   @State private var speechRecognizer = SpeechRecognizer()
-  @State private var ingredientsText: String = ""
   @State private var errorMessage: String?
-  /// Tracks how much of finalizedText we've already appended to ingredientsText
-  @State private var lastFinalizedLength: Int = 0
+  @FocusState private var isEditing: Bool
 
-  @FocusState private var isTextEditorFocused: Bool
+  @Fetch private var matches: [IngredientMatch] = []
 
-  private var hasIngredients: Bool {
-    !ingredientsText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-  }
-
-  /// The text to display: base text + volatile text while listening
-  private var displayText: String {
-    if speechRecognizer.state.isListening && !speechRecognizer.volatileText.characters.isEmpty {
-      return ingredientsText + String(speechRecognizer.volatileText.characters)
-    }
-    return ingredientsText
+  private var trimmedIngredients: String {
+    ingredients.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
   var body: some View {
     NavigationStack {
-      ScrollView {
-        VStack(spacing: 0) {
-          // Input Section
-          VStack(alignment: .leading, spacing: 16) {
-            Text("What ingredients do you have?")
-              .font(.subheadline)
-              .fontWeight(.medium)
-              .foregroundStyle(.secondary)
-
-            // Text Editor with live transcription
-            ZStack(alignment: .topLeading) {
-              // Editable TextEditor (disabled while recording)
-              if !speechRecognizer.state.isListening {
-                TextEditor(text: $ingredientsText)
-                  .frame(minHeight: 120, maxHeight: 200)
-                  .padding(8)
-                  .scrollContentBackground(.hidden)
-                  .focused($isTextEditorFocused)
-              } else {
-                // Non-editable text display while recording
-                Text(displayText)
-                  .font(.body)
-                  .frame(
-                    maxWidth: .infinity, minHeight: 120, maxHeight: 200, alignment: .topLeading
-                  )
-                  .padding(.horizontal, 12)
-                  .padding(.vertical, 16)
-              }
-
-              // Placeholder text
-              if ingredientsText.isEmpty && !speechRecognizer.state.isListening {
-                Text("Tap the microphone to speak your ingredients, or type them here...")
-                  .font(.body)
-                  .foregroundStyle(.tertiary)
-                  .padding(.horizontal, 12)
-                  .padding(.vertical, 16)
-                  .allowsHitTesting(false)
-              }
-            }
-            .background(Color(uiColor: .systemGray6))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .overlay(
-              RoundedRectangle(cornerRadius: 10)
-                .stroke(
-                  speechRecognizer.state.isListening ? Color.red : Color(uiColor: .systemGray4),
-                  lineWidth: speechRecognizer.state.isListening ? 2 : 1
-                )
-            )
-
-            // Microphone Button
-            HStack {
-              Spacer()
-
-              Button {
-                Task {
-                  if speechRecognizer.state.isListening {
-                    await speechRecognizer.stopListening()
-                    // Reset tracking for next recording session
-                    lastFinalizedLength = 0
-                    speechRecognizer.clearTranscription()
-                  } else {
-                    isTextEditorFocused = false
-                    // Add space separator if needed before starting
-                    if !ingredientsText.isEmpty
-                      && !ingredientsText.hasSuffix(" ")
-                      && !ingredientsText.hasSuffix("\n")
-                    {
-                      ingredientsText += " "
-                    }
-                    lastFinalizedLength = 0
-                    await speechRecognizer.startListening()
-                  }
-                }
-              } label: {
-                ZStack {
-                  Circle()
-                    .fill(micButtonColor)
-                    .frame(width: 72, height: 72)
-
-                  if case .processing = speechRecognizer.state {
-                    ProgressView()
-                      .tint(.white)
-                  } else if case .downloadingModel = speechRecognizer.state {
-                    ProgressView()
-                      .tint(.white)
-                  } else {
-                    Image(systemName: speechRecognizer.state.isListening ? "stop.fill" : "mic.fill")
-                      .font(.system(size: 28))
-                      .foregroundStyle(.white)
-                  }
-                }
-                .shadow(color: micButtonColor.opacity(0.4), radius: 8, y: 4)
-              }
-              .disabled(!canToggleMic)
-              .opacity(canToggleMic ? 1 : 0.5)
-              .sensoryFeedback(.impact, trigger: speechRecognizer.state.isListening)
-
-              Spacer()
-            }
-
-            // Status Text
-            Text(statusText)
-              .font(.caption)
-              .foregroundStyle(.secondary)
-              .frame(maxWidth: .infinity, alignment: .center)
-
-            // Clear Button
-            if hasIngredients || !ingredientsText.isEmpty {
-              Button(role: .destructive) {
-                ingredientsText = ""
-                speechRecognizer.clearTranscription()
-                lastFinalizedLength = 0
-              } label: {
-                Label("Clear all", systemImage: "xmark.circle")
-                  .font(.subheadline)
-              }
-              .frame(maxWidth: .infinity, alignment: .center)
-            }
-          }
-          .padding()
-          .background(Color(uiColor: .systemBackground))
-
-          Divider()
-
-          // ChatGPT Section
-          VStack(spacing: 16) {
-            Spacer()
-
-            Image(systemName: "bubble.left.and.bubble.right")
-              .font(.system(size: 48))
-              .foregroundStyle(.accent)
-
-            Text("Find recipes with ChatGPT")
-              .font(.headline)
-
-            Text("ChatGPT will search online for recipes using your ingredients")
-              .font(.subheadline)
-              .foregroundStyle(.secondary)
-              .multilineTextAlignment(.center)
-              .fixedSize(horizontal: false, vertical: true)
-              .padding(.horizontal)
-
-            Spacer()
-
-            // Action Buttons
-            VStack(spacing: 12) {
-              Button {
-                openChatGPT()
-              } label: {
-                Label("Ask ChatGPT", systemImage: "bubble.left.and.bubble.right")
-                  .padding(.vertical, 12)
-                  .foregroundStyle(!hasIngredients ? .secondary : Color.accentContrasting)
-              }
-              .buttonStyle(.glassProminent)
-              .buttonSizing(.flexible)
-              .disabled(!hasIngredients)
-
-              Button {
-                copyPrompt()
-              } label: {
-                Label("Copy Prompt", systemImage: "doc.on.doc")
-                  .padding(.vertical, 12)
-              }
-              .buttonStyle(.glass)
-              .buttonSizing(.flexible)
-              .disabled(!hasIngredients)
-            }
-            .padding(.horizontal)
-            .padding(.bottom)
-          }
-
-          if let error = errorMessage {
-            Text(error)
-              .font(.caption)
-              .foregroundStyle(.red)
-              .padding(.horizontal)
-              .padding(.bottom, 8)
-          }
+      Form {
+        Section {
+          TextField(
+            "Tomatoes, basil, garlic…", text: $ingredients, axis: .vertical
+          )
+          .lineLimit(3...8)
+          .focused($isEditing)
+          .disabled(!isIdle)
+          microphoneButton
+        } header: {
+          Text("What ingredients do you have?")
         }
-        .navigationTitle("Find Recipes")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) {
-            Button(role: .close) {
-              dismiss()
-            }
-          }
 
-          ToolbarItemGroup(placement: .keyboard) {
-            Spacer()
-            Button {
-              isTextEditorFocused = false
-            } label: {
-              Label("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down")
-                .labelStyle(.iconOnly)
-            }
-          }
-        }
-        .task {
-          await speechRecognizer.checkAvailability()
-        }
-        // Stream finalized text into ingredientsText as it arrives
-        .onChange(of: speechRecognizer.finalizedText) { oldValue, newValue in
-          // Only append the new portion that we haven't seen yet
-          let currentLength = newValue.count
-          if currentLength > lastFinalizedLength {
-            let startIndex = newValue.index(newValue.startIndex, offsetBy: lastFinalizedLength)
-            let newPortion = String(newValue[startIndex...])
-            ingredientsText += newPortion
-            lastFinalizedLength = currentLength
-          }
+        if !trimmedIngredients.isEmpty {
+          library
+          muse
         }
       }
-      .scrollIndicators(.hidden)
-      .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+      .navigationTitle("Find Recipes")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(role: .close) { dismiss() }
+        }
+        ToolbarItemGroup(placement: .keyboard) {
+          Spacer()
+          Button("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down") {
+            isEditing = false
+          }
+          .labelStyle(.iconOnly)
+        }
+      }
     }
-    .toastPresenter()
+    .interactiveDismissDisabled(!trimmedIngredients.isEmpty)
+    .errorAlert("Voice input stopped", message: $errorMessage)
+    .onChange(of: speechRecognizer.transcript) { _, transcript in
+      guard !transcript.isEmpty else { return }
+      ingredients = textBeforeSpeech + transcript
+    }
+    .task(id: ingredients) {
+      // Waits for a pause in typing.
+      guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
+      _ = await withErrorReporting {
+        try await $matches.load(
+          IngredientMatch.Request(ingredients: ingredients), animation: .default)
+      }
+    }
+    .onDisappear { Task { await speechRecognizer.stop() } }
   }
 
-  // MARK: - Computed Properties
+  // MARK: - Results
 
-  private var micButtonColor: Color {
-    if speechRecognizer.state.isListening {
-      return .red
-    } else if !speechRecognizer.state.isSupported {
-      return .gray
-    } else {
-      return .accent
-    }
-  }
-
-  private var canToggleMic: Bool {
-    switch speechRecognizer.state {
-    case .ready, .listening:
-      return true
-    case .idle, .checkingAvailability, .downloadingModel, .processing:
-      return false
-    case .unsupported, .error:
-      return false
-    }
-  }
-
-  private var statusText: LocalizedStringKey {
-    switch speechRecognizer.state {
-    case .idle, .checkingAvailability:
-      return "Checking speech recognition availability..."
-    case .downloadingModel(let progress):
-      return "Downloading speech model: \(Int(progress.fractionCompleted * 100))%"
-    case .ready:
-      return "Tap the microphone to start speaking"
-    case .listening:
-      return "Listening... Tap to stop"
-    case .processing:
-      return "Processing..."
-    case .unsupported(let reason):
-      print("SpeechRecognizer unsupported: \(reason)")
-      return "Voice input unavailable. Please type your ingredients."
-    case .error(let message):
-      print("SpeechRecognizer error: \(message)")
-      return "Voice input error. Please type your ingredients."
-    }
-  }
-
-  // MARK: - Actions
-
-  private func openChatGPT() {
-    guard let url = ChatGPTPromptService.createChatGPTDeeplink(ingredients: ingredientsText) else {
-      errorMessage = "Failed to create ChatGPT link"
-      return
-    }
-
-    openURL(url) { success in
-      if !success {
-        errorMessage = "Could not open ChatGPT. Try copying the prompt instead."
+  private var library: some View {
+    Section("In your recipes") {
+      if matches.isEmpty {
+        Text("None of your recipes use these ingredients.")
+          .foregroundStyle(.secondary)
+      }
+      ForEach(matches) { match in
+        Button {
+          dismiss()
+          AppRouter.shared.navigateToRecipe(match.recipe.id)
+        } label: {
+          VStack(alignment: .leading, spacing: 8) {
+            RecipeRow(recipe: match.recipe)
+            Text("\(match.ingredientCount) matching ingredients")
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+          }
+        }
+        .buttonStyle(.plain)
       }
     }
   }
 
-  private func copyPrompt() {
-    let prompt = ChatGPTPromptService.generateRecipePrompt(ingredients: ingredientsText)
-    UIPasteboard.general.string = prompt
+  private var muse: some View {
+    Section {
+      Button("Copy and open Muse", systemImage: "sparkles") {
+        MuseLink.copyRequest(forIngredients: trimmedIngredients)
+        openURL(MuseLink.destination)
+      }
+    } header: {
+      Text("Find new recipes")
+    } footer: {
+      Text("Muse searches online and can add recipes here. Paste the copied request and send it.")
+    }
+  }
 
-    ToastManager.shared.show(
-      icon: "doc.on.doc.fill",
-      title: "Prompt copied",
-      subtitle: "Paste in ChatGPT or any AI assistant",
-      tint: .accent,
-      duration: 2.5
-    )
+  // MARK: - Voice input
+
+  private var isIdle: Bool {
+    if case .idle = speechRecognizer.state { true } else { false }
+  }
+
+  private var isListening: Bool {
+    if case .listening = speechRecognizer.state { true } else { false }
+  }
+
+  private var microphoneButton: some View {
+    Button(action: toggleListening) {
+      HStack {
+        switch speechRecognizer.state {
+        case .idle:
+          Label("Speak", systemImage: "mic.fill")
+        case .listening:
+          Label("Stop listening", systemImage: "stop.fill")
+            .foregroundStyle(.red)
+        case .preparing, .finishing:
+          ProgressView()
+        case .downloading(let progress):
+          ProgressView(progress)
+        }
+      }
+      .frame(maxWidth: .infinity)
+    }
+    .disabled(!isIdle && !isListening)
+    .sensoryFeedback(.impact, trigger: isListening)
+  }
+
+  private func toggleListening() {
+    Task {
+      if isListening {
+        await speechRecognizer.stop()
+        return
+      }
+      isEditing = false
+      textBeforeSpeech = trimmedIngredients.isEmpty ? "" : trimmedIngredients + ", "
+      do {
+        try await speechRecognizer.start()
+      } catch {
+        errorMessage = error.localizedDescription
+      }
+    }
   }
 }
 
-#Preview {
-  IngredientFinderScreen()
-}
+#if DEBUG
+  #Preview(traits: .sampleData) {
+    IngredientFinderScreen()
+  }
+#endif
