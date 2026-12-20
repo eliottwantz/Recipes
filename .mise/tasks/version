@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Show the app's version, or change it"
+#USAGE arg "[new]" help="major, minor, patch or a version such as 1.2.0"
+set -euo pipefail
+
+file=Configuration/Version.xcconfig
+current="$(sed -n 's/^MARKETING_VERSION = //p' "$file")"
+IFS=. read -r major minor patch <<<"$current"
+
+case "${usage_new:-}" in
+  "") echo "$current"; exit ;;
+  major) new="$((major + 1)).0.0" ;;
+  minor) new="$major.$((minor + 1)).0" ;;
+  patch) new="$major.$minor.$((patch + 1))" ;;
+  *) new="$usage_new" ;;
+esac
+if [[ ! "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Expected major, minor, patch or a version such as 1.2.0, not '$new'." >&2
+  exit 1
+fi
+
+sed -i '' "s/^MARKETING_VERSION = .*/MARKETING_VERSION = $new/" "$file"
+echo "$current -> $new"

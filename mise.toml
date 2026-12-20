@@ -1,43 +1,47 @@
 [tools]
-fd = "latest"
-tuist = "latest"
+bun = "1"
+node = "26"
+tuist = "4"
+xcbeautify = "3"
 
 [env]
 SENTRY_DISABLED = "true"
 
-[tasks.archive]
-run = ["echo 'Starting archive process...'", """xcodebuild \
-    -project Recipes.xcodeproj \
-    -scheme 'Recipes Release' \
-    -configuration Release \
-    -destination 'generic/platform=iOS' \
-    -skipMacroValidation \
-    -archivePath .archives/Recipes \
-    archive | xcbeautify""", "echo 'Done with archive process!'"]
-description = "Creates an archive of the app for distribution"
-sources = ["Recipes/**/*", "Recipes.xcodeproj/**/*", "ExportOptions.plist", "Tuist.swift"]
-outputs = [".archives/Recipes.xcarchive"]
-depends = ["clean", "bump"]
+[tasks.setup]
+shell = "bash -o pipefail -c"
+description = "Install the Worker's packages and resolve the Swift ones"
+run = [
+  "cd worker && bun install",
+  "xcodebuild -project Recipes.xcodeproj -scheme Recipes -skipMacroValidation -resolvePackageDependencies | xcbeautify",
+]
+
+[tasks.build]
+description = "Build the development app for the simulator"
+run = "xcodebuild -project Recipes.xcodeproj -scheme Recipes -destination 'generic/platform=iOS Simulator' -skipMacroValidation build | xcbeautify"
+shell = "bash -o pipefail -c"
+
+[tasks.check]
+description = "Build the app and test the Worker"
+depends = ["build", "worker:test"]
 
 [tasks.clean]
-run = "xcodebuildmcp utilities clean"
-description = "Cleans the build artifacts"
+shell = "bash -o pipefail -c"
+description = "Delete the archives and the app's build products"
+run = [
+  "rm -rf .archives",
+  "xcodebuild -project Recipes.xcodeproj -scheme Recipes -skipMacroValidation clean | xcbeautify",
+]
 
-[tasks.create-ipa]
-run = ["""xcodebuild \
-  -exportArchive \
-  -archivePath .archives/Recipes.xcarchive \
-  -exportOptionsPlist ./ExportOptions.plist \
-  -exportPath .archives/export
-""", "tuist inspect bundle .archives/Recipes.xcarchive"]
-description = "Creates an IPA file from the archive for distribution"
-depends = ["archive"]
+[tasks."worker:dev"]
+description = "Run the Worker locally"
+dir = "worker"
+run = "bun run dev"
 
-[tasks.release]
-run = "tuist share .archives/export/Recipes.ipa"
-description = "Creates a Tuist preview for the latest release build"
-depends = ["create-ipa"]
+[tasks."worker:test"]
+description = "Typecheck and test the Worker"
+dir = "worker"
+run = ["bun install --frozen-lockfile", "bun run typecheck", "bun run test"]
 
 [tasks.tuist-web]
+description = "Open the project on Tuist"
 run = "tuist project show --web"
-description = "Opens the Tuist web page for the project"

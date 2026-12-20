@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Archive the production app, upload it to TestFlight and tag the commit"
+#MISE depends=["release:check"]
+set -euo pipefail
+source .mise/lib/archive.sh
+
+archive
+export_archive Configuration/ExportOptions-TestFlight.plist
+git tag "v$version-$build"
+echo "Uploaded $version ($build) and tagged it v$version-$build."

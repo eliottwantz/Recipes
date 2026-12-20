@@ -1,0 +1,12 @@
+{
+  "dev": {
+    "database": "recipes-inbox-dev",
+    "databaseId": "24ee463a-0a17-44f2-b58f-e50e463b0c64",
+    "bundleId": "com.develiott.Recipes.dev"
+  },
+  "prod": {
+    "database": "recipes-inbox",
+    "databaseId": "8edd8541-5da3-4b76-a843-135ecd3be906",
+    "bundleId": "com.develiott.Recipes"
+  }
+}

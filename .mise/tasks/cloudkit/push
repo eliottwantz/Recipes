@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Replace the Development iCloud schema with the one in the repo"
+#MISE confirm="Fields missing from the file are deleted from Development, with their data. Continue?"
+set -euo pipefail
+source .mise/lib/cloudkit.sh
+
+xcrun cktool import-schema "${container[@]}" --environment development --validate --file "$schema"

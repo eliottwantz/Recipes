@@ -5,14 +5,13 @@ import SQLiteData
 import os
 
 enum Storage {
-  static let appGroupIdentifier = "group.com.develiott.Recipes"
   static let databaseFilename = "Recipes.sqlite"
 
   static func sharedDatabaseURL() throws -> URL {
     let fileManager: FileManager = .default
     guard
       let containerURL = fileManager.containerURL(
-        forSecurityApplicationGroupIdentifier: appGroupIdentifier
+        forSecurityApplicationGroupIdentifier: Constants.appGroupID
       )
     else {
       throw StorageError.missingAppGroupContainer
@@ -24,6 +23,25 @@ enum Storage {
 
     return containerURL.appendingPathComponent(databaseFilename)
   }
+
+  #if !DEBUG
+    /// Builds before 1.0.0 synced with the Development iCloud environment, and their sync metadata
+    /// marks every record as uploaded. Removing it once makes the sync engine upload the whole
+    /// library to Production. The recipes themselves live in another file and are not touched.
+    static func discardDevelopmentSyncMetadata(nextTo databaseURL: URL) throws {
+      let defaults = UserDefaults(suiteName: Constants.appGroupID)
+      let key = "didMoveToProductionICloud"
+      guard defaults?.bool(forKey: key) == false else { return }
+
+      let name = databaseURL.deletingPathExtension().lastPathComponent
+      let directory = databaseURL.deletingLastPathComponent()
+      for file in try FileManager.default.contentsOfDirectory(atPath: directory.path)
+      where file.hasPrefix(".\(name).metadata") {
+        try FileManager.default.removeItem(at: directory.appending(component: file))
+      }
+      defaults?.set(true, forKey: key)
+    }
+  #endif
 
   static func configure() {
     try! prepareDependencies {
@@ -349,7 +367,12 @@ extension DependencyValues {
     }
 
     defaultDatabase = database
-    #if !targetEnvironment(simulator) && !DEBUG
+    #if !DEBUG
+      try Storage.discardDevelopmentSyncMetadata(nextTo: databaseURL)
+    #endif
+    // Debug builds sync with the Development iCloud environment, which is also what adds new
+    // tables and columns to its schema. Simulators have no iCloud account.
+    #if !targetEnvironment(simulator)
       defaultSyncEngine = try SyncEngine(
         for: defaultDatabase,
         tables: Recipe.self,

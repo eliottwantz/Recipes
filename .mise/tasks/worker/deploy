@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#MISE description="Test the Worker, apply its migrations and deploy it"
+#MISE depends=["worker:test"]
+#MISE dir="{{config_root}}/worker"
+#USAGE arg "<environment>" {
+#USAGE   choices "dev" "prod"
+#USAGE }
+#USAGE flag "--apns-key <file>" help="Also install this AuthKey_<key id>.p8 file"
+set -euo pipefail
+
+secrets=()
+if [[ -n "${usage_apns_key:-}" ]]; then
+  key_id="$(basename "$usage_apns_key" .p8)"
+  key_id="${key_id#AuthKey_}"
+  if [[ ! "$key_id" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "Keep the name Apple gave the file, AuthKey_<key id>.p8." >&2
+    exit 1
+  fi
+  file="$(mktemp)"
+  trap 'rm -f "$file"' EXIT
+  jq -n --arg id "$key_id" --rawfile key "$usage_apns_key" \
+    '{APNS_KEY_ID: $id, APNS_PRIVATE_KEY: $key}' >"$file"
+  secrets=(--secrets-file "$file")
+fi
+
+database="$(jq -r ".$usage_environment.databaseId" environments.json)"
+bunx cf d1 migrations apply "$database"
+
+# Development is a Preview of the production Worker.
+command=(deploy)
+[[ "$usage_environment" == dev ]] && command=(previews deploy --preview-name dev)
+bunx cf "${command[@]}" ${secrets[@]+"${secrets[@]}"}

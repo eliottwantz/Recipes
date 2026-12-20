@@ -61,7 +61,7 @@ async function call(method: string, path: string, token?: string, body?: unknown
   return { status: response.status, text, json: () => JSON.parse(text) };
 }
 
-const identity = (sub: string, audience = "com.develiott.Recipes") =>
+const identity = (sub: string, audience = env.APPLE_BUNDLE_ID) =>
   new SignJWT()
     .setProtectedHeader({ alg: "RS256", kid: "apple" })
     .setIssuer("https://appleid.apple.com")
@@ -103,7 +103,7 @@ test("a recipe goes from Muse to the app and is deleted once acknowledged", asyn
 
   expect(pushes).toHaveLength(1);
   expect(pushes[0]!.url).toBe(`https://api.sandbox.push.apple.com/3/device/${deviceToken}`);
-  expect(pushes[0]!.headers.get("apns-topic")).toBe("com.develiott.Recipes");
+  expect(pushes[0]!.headers.get("apns-topic")).toBe(env.APPLE_BUNDLE_ID);
   expect(pushes[0]!.body).toMatchObject({ inboxId: id, aps: { alert: { body: recipe.name } } });
 
   expect(await inbox(user.app)).toEqual([{ id, recipe }]);

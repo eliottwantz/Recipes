@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "dev": "cf dev",
-    "deploy": "cf deploy",
     "test": "vitest run",
     "typecheck": "cf workers types && tsc"
   },

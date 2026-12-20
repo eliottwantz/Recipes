@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Check that the production app is ready to release"
+#MISE depends=["worker:test", "cloudkit:check"]
+set -euo pipefail
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Commit your changes first, so the build can be traced to a commit:" >&2
+  git status --short >&2
+  exit 1
+fi
+
+# Without a session, the production Worker answers 401.
+status="$(curl -sS -m 15 -o /dev/null -w '%{http_code}' https://recipes.develiott.com/v1/inbox)"
+if [[ "$status" != 401 ]]; then
+  echo "The production Worker answered $status instead of 401." >&2
+  exit 1
+fi
+echo "Ready to release."

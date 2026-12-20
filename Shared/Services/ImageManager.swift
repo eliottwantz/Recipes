@@ -12,11 +12,9 @@ import UniformTypeIdentifiers
 import os
 
 nonisolated enum ImageManager {
-  private static let appGroupIdentifier = "group.com.develiott.Recipes"
-
   static var sharedContainerURL: URL? {
     FileManager.default.containerURL(
-      forSecurityApplicationGroupIdentifier: appGroupIdentifier
+      forSecurityApplicationGroupIdentifier: Constants.appGroupID
     )
   }
 

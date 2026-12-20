@@ -1,9 +1,8 @@
-//
-//  Release.xcconfig
-//  Recipes
-//
-//  Release build configuration
-//
+// Production environment: the app that TestFlight and the App Store deliver.
+#include "Shared.xcconfig"
 
-// Recipe inbox API
+APP_BUNDLE_ID = com.develiott.Recipes
+APP_DISPLAY_NAME = Recipes
+APP_URL_SCHEME = recipes
+ICLOUD_ENVIRONMENT = Production
 RECIPES_API_URL = https:/$()/recipes.develiott.com

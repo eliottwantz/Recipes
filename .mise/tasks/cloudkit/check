@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Check that the Production iCloud schema matches the one in the repo"
+set -euo pipefail
+source .mise/lib/cloudkit.sh
+
+production="$(mktemp)"
+trap 'rm -f "$production"' EXIT
+xcrun cktool export-schema "${container[@]}" --environment production --output-file "$production"
+if ! diff -u --label Production --label "$schema" "$production" "$schema"; then
+  echo >&2
+  echo "Production differs from $schema, so sync would fail for the changes above." >&2
+  echo "Deploy the schema at https://icloud.developer.apple.com (Deploy Schema Changes)." >&2
+  exit 1
+fi
+echo "The Production iCloud schema is up to date."

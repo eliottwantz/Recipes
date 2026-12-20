@@ -1,0 +1,5 @@
+#include "Version.xcconfig"
+
+// Everything that identifies an installed app derives from APP_BUNDLE_ID, which
+// Debug.xcconfig and Release.xcconfig set, so both can be installed side by side.
+APP_GROUP_ID = group.$(APP_BUNDLE_ID)

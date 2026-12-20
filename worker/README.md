@@ -6,21 +6,18 @@ It never stores the library: an item is deleted once imported, or after 30 days.
 - `POST /mcp`: MCP server with one write-only tool, `create_recipe`. Uses the Muse key created in the app's settings.
 - `/v1/*`: used by the app, with a session obtained through Sign in with Apple.
 
-Bun installs packages and runs scripts. The `cf` CLI itself runs on Node.
+## Environments
 
-```sh
-bun install
-bun run test
-bun run typecheck
-bun run dev
-```
+Both belong to the same Worker: development is its Preview named `dev`. Each has its own database (see `environments.json`) and secrets, and only accepts its own app.
 
-## Deployment
+- `dev`: `https://dev.recipes.develiott.com`, for Recipes Dev
+- `prod`: `https://recipes.develiott.com`, for Recipes
 
-Live at `https://recipes.develiott.com`, with its database ID and domain set in `cloudflare.config.ts`.
+## Tasks
 
-- Deploy: `bun run deploy`
-- Apply new migrations first: `bunx cf d1 migrations apply <database id>` (add `--local` for the dev server's copy)
-- Replace the APNs key: `bunx cf deploy --secrets-file <file>`, where the file contains:
-  - `APNS_KEY_ID`: the 10-character key ID
-  - `APNS_PRIVATE_KEY`: the contents of the `.p8` file
+- `mise run worker:test`
+- `mise run worker:dev` runs it locally
+- `mise run worker:deploy dev` (or `prod`) tests, applies new migrations and deploys
+- `mise run worker:deploy prod --apns-key <AuthKey_….p8>` also replaces that environment's push key
+
+Expired recipes are cleaned up by a daily cron, which only production runs because Previews don't support cron.

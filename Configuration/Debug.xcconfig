@@ -1,9 +1,11 @@
-//
-//  Debug.xcconfig
-//  Recipes
-//
-//  Debug build configuration
-//
+// Development environment: a separate "Recipes Dev" app with its own data.
+#include "Shared.xcconfig"
 
-// Recipe inbox API
-RECIPES_API_URL = https:/$()/recipes.develiott.com
+APP_BUNDLE_ID = com.develiott.Recipes.dev
+APP_DISPLAY_NAME = Recipes Dev
+APP_URL_SCHEME = recipes-dev
+ICLOUD_ENVIRONMENT = Development
+RECIPES_API_URL = https:/$()/dev.recipes.develiott.com
+
+// Its localized app name would replace "Recipes Dev".
+EXCLUDED_SOURCE_FILE_NAMES = Recipes-InfoPlist.xcstrings

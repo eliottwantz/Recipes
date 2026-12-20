@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Save the Development iCloud schema to the repo"
+set -euo pipefail
+source .mise/lib/cloudkit.sh
+
+xcrun cktool export-schema "${container[@]}" --environment development --output-file "$schema"
+echo "Updated $schema. Review its changes before committing."

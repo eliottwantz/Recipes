@@ -4,12 +4,12 @@
 <dict>
 	<key>aps-environment</key>
 	<string>development</string>
-	<key>com.apple.developer.aps-environment</key>
-	<string>development</string>
 	<key>com.apple.developer.applesignin</key>
 	<array>
 		<string>Default</string>
 	</array>
+	<key>com.apple.developer.icloud-container-environment</key>
+	<string>$(ICLOUD_ENVIRONMENT)</string>
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<array>
 		<string>iCloud.com.develiott.Recipes</string>
@@ -20,7 +20,7 @@
 	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.develiott.Recipes</string>
+		<string>$(APP_GROUP_ID)</string>
 	</array>
 </dict>
 </plist>
