@@ -56,6 +56,7 @@ struct RecipeListScreen: View {
         .safeAreaBar(edge: .bottom, alignment: .trailing) { addButton }
         .sheet(item: $appRouter.destination.addRecipe) { AddRecipeScreen(recipeDetails: $0) }
         .sheet(isPresented: $appRouter.destination.ingredientFinder) { IngredientFinderScreen() }
+        .sheet(isPresented: $appRouter.destination.settings) { SettingsScreen() }
         .errorAlert("The recipes could not be deleted", message: $errorMessage)
         .onChange(of: scenePhase) { _, phase in
           // The share extension's changes aren't observed, because it is another process.
@@ -89,6 +90,11 @@ struct RecipeListScreen: View {
         Button("Select recipes", systemImage: "checkmark.circle") {
           selection.removeAll()
           withAnimation { editMode = .active }
+        }
+      }
+      Section {
+        Button("Settings", systemImage: "gear") {
+          AppRouter.shared.destination = .settings
         }
       }
     }

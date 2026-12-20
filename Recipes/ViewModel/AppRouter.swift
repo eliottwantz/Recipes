@@ -13,12 +13,6 @@ import SwiftUINavigation
 final class AppRouter {
   static let shared = AppRouter()
 
-  enum Tab {
-    case recipeList
-    case settings
-  }
-
-  var selectedTab: Tab = .recipeList
   var path: [Route] = []
 
   /// Its own type, because a list treats links to the type of its selection as selecting a row.
@@ -34,6 +28,7 @@ final class AppRouter {
     case editRecipe(RecipeDetails)
     case addRecipe(RecipeDetails)
     case ingredientFinder
+    case settings
   }
 
   struct CookingSession: Identifiable, Equatable {
@@ -68,7 +63,6 @@ final class AppRouter {
     }
 
     destination = nil
-    selectedTab = .recipeList
     path = [.recipe(recipeId)]
 
     if let step = cookingStep {

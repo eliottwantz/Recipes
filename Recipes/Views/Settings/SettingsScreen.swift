@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
 
 struct SettingsScreen: View {
   @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.dismiss) private var dismiss
 
   private let account = AccountManager.shared
 
@@ -39,6 +40,12 @@ struct SettingsScreen: View {
         librarySection
       }
       .navigationTitle("Settings")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(role: .close) { dismiss() }
+        }
+      }
       .disabled(isWorking)
       .task(id: account.isSignedIn) {
         newMuseKey = nil
