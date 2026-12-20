@@ -40,7 +40,7 @@
         { "path": "Shared.xcconfig" },
       ],
     },
-    { "path": "InfoPlist.xcstrings", "target-membership": [ "Recipes/resources" ] },
+    { "path": "Recipes-InfoPlist.xcstrings", "target-membership": [ "Recipes/resources" ] },
     {
       "path": "Localizable.xcstrings",
       "target-membership": [
