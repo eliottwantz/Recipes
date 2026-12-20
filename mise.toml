@@ -1,7 +1,6 @@
 [tools]
 bun = "1"
 node = "26"
-tuist = "4"
 xcbeautify = "3"
 
 [env]
@@ -41,7 +40,3 @@ run = "bun run dev"
 description = "Typecheck and test the Worker"
 dir = "worker"
 run = ["bun install --frozen-lockfile", "bun run typecheck", "bun run test"]
-
-[tasks.tuist-web]
-description = "Open the project on Tuist"
-run = "tuist project show --web"

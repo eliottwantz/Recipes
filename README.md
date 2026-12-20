@@ -23,8 +23,6 @@ In Xcode, the **Recipes** scheme runs the development app and **Recipes Release*
 1. `mise run version minor` when the version changes (or `major`, `patch`, `1.2.0`), then commit. Build numbers are set automatically from the time.
 2. `mise run release:testflight` checks, archives, uploads and tags the commit.
 
-`mise run release:preview` shares a production build through Tuist instead, for devices registered with the team.
-
 ## Changing the database
 
 A new table or column has to reach the Production iCloud schema before the release that uses it:
