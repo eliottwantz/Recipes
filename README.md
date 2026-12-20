@@ -20,8 +20,8 @@ In Xcode, the **Recipes** scheme runs the development app and **Recipes Release*
 
 ## Releasing
 
-1. `mise run version minor` when the version changes (or `major`, `patch`, `1.2.0`), then commit. Build numbers are set automatically from the time.
-2. `mise run release:testflight` checks, archives, uploads and tags the commit.
+1. `mise run version minor` when the version changes (or `major`, `patch`, `1.2.0`), then commit. Versions follow semver.
+2. `mise run release:testflight` checks, archives, uploads and tags the commit `v<version>+<build>`. The build number is one more than the highest tagged build, so push the tag with `jj git push --tag <tag>`.
 
 ## Changing the database
 

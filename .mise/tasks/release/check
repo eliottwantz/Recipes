@@ -3,9 +3,9 @@
 #MISE depends=["worker:test", "cloudkit:check"]
 set -euo pipefail
 
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Commit your changes first, so the build can be traced to a commit:" >&2
-  git status --short >&2
+if [[ "$(jj log -r @ --no-graph -T empty)" != true ]]; then
+  echo "Describe your changes and run \`jj new\` first, so the build can be traced to a commit:" >&2
+  jj diff --stat >&2
   exit 1
 fi
 

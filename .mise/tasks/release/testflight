@@ -6,5 +6,7 @@ source .mise/lib/archive.sh
 
 archive
 export_archive Configuration/ExportOptions-TestFlight.plist
-git tag "v$version-$build"
-echo "Uploaded $version ($build) and tagged it v$version-$build."
+# The working copy is empty (release:check makes sure), so the build is its parent.
+jj tag set "v$version+$build" -r @-
+echo "Uploaded $version ($build) and tagged it v$version+$build."
+echo "Push the tag with: jj git push --tag v$version+$build"
