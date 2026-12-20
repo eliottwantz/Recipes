@@ -22,8 +22,10 @@ final class AudioEngineController {
       let converter = AVAudioConverter(from: microphoneFormat, to: format)
     else { throw SpeechError.noMicrophone }
 
-    microphone.installTap(onBus: 0, bufferSize: 4096, format: microphoneFormat) { buffer, _ in
-      guard let converted = Self.convert(buffer, with: converter) else { return }
+    try microphone.installAudioTap(onBus: 0, bufferSize: 4096, format: microphoneFormat) {
+      buffer, _ in
+      guard let converted = Self.convert(AVAudioPCMBuffer(copying: buffer), with: converter)
+      else { return }
       input.yield(AnalyzerInput(buffer: converted))
     }
     engine.prepare()

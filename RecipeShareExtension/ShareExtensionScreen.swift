@@ -132,17 +132,19 @@ struct ShareExtensionScreen: View {
       .flatMap { $0.attachments ?? [] }
 
     // Safari provides the loaded page, other apps a link, and some only text containing a link.
-    if let page = try await firstItem(of: .propertyList, in: providers, as: SharedPage.init(item:)) {
-      return page
+    for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) {
+      if let page = SharedPage(propertyList: try await load(.propertyList, from: provider)) {
+        return page
+      }
     }
-    let link = try await firstItem(of: .url, in: providers) { item in
-      (item as? URL).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil }
+    for provider in providers where provider.canLoadObject(ofClass: URL.self) {
+      let link = try await loadObject(URL.self, from: provider)
+      if link.scheme?.hasPrefix("http") == true { return SharedPage(html: nil, url: link) }
     }
-    if let link { return SharedPage(html: nil, url: link) }
-    let linkInText = try await firstItem(of: .plainText, in: providers) { item in
-      (item as? String).flatMap(Self.firstLink(in:))
+    for provider in providers where provider.canLoadObject(ofClass: String.self) {
+      let text = try await loadObject(String.self, from: provider)
+      if let link = Self.firstLink(in: text) { return SharedPage(html: nil, url: link) }
     }
-    if let linkInText { return SharedPage(html: nil, url: linkInText) }
     throw ShareImportFailure.invalidURL
   }
 
@@ -154,26 +156,30 @@ struct ShareExtensionScreen: View {
       .first { $0.scheme?.hasPrefix("http") == true }
   }
 
-  private func firstItem<Value: Sendable>(
-    of type: UTType,
-    in providers: [NSItemProvider],
-    as convert: @escaping @Sendable (any NSSecureCoding) -> Value?
-  ) async throws -> Value? {
-    for provider in providers where provider.hasItemConformingToTypeIdentifier(type.identifier) {
-      let value: Value? = try await withCheckedThrowingContinuation { continuation in
-        provider.loadItem(forTypeIdentifier: type.identifier) { item, error in
-          if let error {
-            continuation.resume(throwing: ShareImportFailure.itemProvider(error))
-          } else if let item {
-            continuation.resume(returning: convert(item))
-          } else {
-            continuation.resume(throwing: ShareImportFailure.emptyPayload)
-          }
-        }
+  private func load(_ type: UTType, from provider: NSItemProvider) async throws -> Data {
+    try await withCheckedThrowingContinuation { continuation in
+      _ = provider.loadDataRepresentation(for: type) { data, error in
+        continuation.resume(with: Self.result(data, error))
       }
-      if let value { return value }
     }
-    return nil
+  }
+
+  private func loadObject<Object: _ObjectiveCBridgeable & Sendable>(
+    _ type: Object.Type, from provider: NSItemProvider
+  ) async throws -> Object where Object._ObjectiveCType: NSItemProviderReading {
+    try await withCheckedThrowingContinuation { continuation in
+      _ = provider.loadObject(ofClass: type) { object, error in
+        continuation.resume(with: Self.result(object, error))
+      }
+    }
+  }
+
+  nonisolated private static func result<Value>(_ value: Value?, _ error: (any Error)?)
+    -> Result<Value, ShareImportFailure>
+  {
+    if let value { .success(value) }
+    else if let error { .failure(.itemProvider(error)) }
+    else { .failure(.emptyPayload) }
   }
 
   private func cancel() {
@@ -219,8 +225,13 @@ private struct SharedPage: Sendable {
 
 extension SharedPage {
   /// Reads the result of `SharePreprocessor.js`.
-  fileprivate init?(item: Any) {
-    guard let results = item as? NSDictionary,
+  fileprivate init?(propertyList data: Data) {
+    // The page can arrive as an archived dictionary or as a plain property list.
+    let archived = try? NSKeyedUnarchiver.unarchivedObject(
+      ofClasses: [NSDictionary.self, NSString.self, NSArray.self, NSNumber.self], from: data)
+    let plain = try? PropertyListSerialization.propertyList(from: data, format: nil)
+    guard
+      let results = (archived ?? plain) as? [String: Any],
       let page = results[NSExtensionJavaScriptPreprocessingResultsKey] as? [String: Any],
       let html = page["html"] as? String
     else { return nil }

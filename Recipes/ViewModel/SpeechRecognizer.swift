@@ -90,7 +90,7 @@ final class SpeechRecognizer {
 
     let session = AVAudioSession.sharedInstance()
     try session.setCategory(.record, mode: .measurement)
-    try session.setActive(true)
+    _ = try await session.activate()
     microphone = try AudioEngineController(format: format, input: input)
   }
 
@@ -102,8 +102,7 @@ final class SpeechRecognizer {
     await analyzer?.cancelAndFinishNow()
     analyzer = nil
     // Lets music that was playing continue.
-    try? AVAudioSession.sharedInstance()
-      .setActive(false, options: .notifyOthersOnDeactivation)
+    _ = try? await AVAudioSession.sharedInstance().deactivate(options: .notifyOthersOnDeactivation)
     state = .idle
   }
 }
