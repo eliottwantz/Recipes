@@ -40,12 +40,6 @@ struct RecipeCookingScreen: View {
             StepProgress(step: step.wrappedValue, count: instructions.count)
               .padding(.horizontal, 20)
               .padding(.top, 6)
-            if FaceTrackingManager.isSupported {
-              handsFreeButton
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-            }
             if !TimerManager.shared.timers.isEmpty {
               TimersStrip(recipeId: recipeDetails.id) {
                 showsIngredients = false
@@ -65,6 +59,10 @@ struct RecipeCookingScreen: View {
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
             Button(role: .close) { AppRouter.shared.closeCookingScreen() }
+          }
+          if FaceTrackingManager.isSupported {
+            ToolbarItem(placement: .primaryAction) { handsFreeButton }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
           }
           ToolbarItemGroup(placement: .primaryAction) {
             timersButton(width: geometry.size.width)
@@ -139,8 +137,8 @@ struct RecipeCookingScreen: View {
 
   // MARK: - Hands-free mode
 
-  /// Turns on winking to change steps, and opening the mouth to show the ingredients. Labelled
-  /// and at the top of the screen, so it's easy to find and shows when it's on.
+  /// Turns on winking to change steps, opening the mouth to show the ingredients, and raising the
+  /// eyebrows to start the step's timer. On its own in the toolbar, and green while on.
   private var handsFreeButton: some View {
     Button {
       withAnimation(.snappy) {
@@ -154,24 +152,12 @@ struct RecipeCookingScreen: View {
         }
       }
     } label: {
-      HStack(spacing: 8) {
-        Image(systemName: faceTracking.isTracking ? "hand.raised.fill" : "hand.raised")
-          .symbolEffect(.pulse, isActive: faceTracking.isTracking)
-        if faceTracking.isTracking {
-          Text("Hands-free · wink to change step")
-        } else {
-          Text("Hands-free")
-        }
-      }
-      .font(.subheadline.weight(.semibold))
-      .foregroundStyle(faceTracking.isTracking ? Color.green : .primary)
-      .padding(.horizontal, 14)
-      .padding(.vertical, 9)
-      .glassEffect(
-        faceTracking.isTracking ? .regular.tint(.green.opacity(0.25)).interactive() : .regular.interactive(),
-        in: .capsule)
+      Label(
+        "Hands-free", systemImage: faceTracking.isTracking ? "hand.raised.fill" : "hand.raised"
+      )
+      .symbolEffect(.pulse, isActive: faceTracking.isTracking)
     }
-    .buttonStyle(.plain)
+    .foregroundStyle(faceTracking.isTracking ? Color.green : .primary)
     .accessibilityLabel("Hands-free")
     .accessibilityValue(faceTracking.isTracking ? Text("On") : Text("Off"))
     .accessibilityHint("Wink right for next, left for back, and raise your eyebrows to start the step's timer")
