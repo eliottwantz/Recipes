@@ -37,6 +37,8 @@ struct RecipeDetailView: View {
     }
     .background(Color.screenBackground)
     .ignoresSafeArea(.container, edges: .top)
+    // A blur that the content shows through, rather than an opaque bar with a line under it.
+    .scrollEdgeEffectStyle(.soft, for: .top)
     .onScrollGeometryChange(for: Bool.self) { geometry in
       geometry.contentOffset.y > Self.heroHeight - 120
     } action: { _, isPastHero in
