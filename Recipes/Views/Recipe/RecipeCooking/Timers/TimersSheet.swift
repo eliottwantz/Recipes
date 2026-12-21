@@ -14,7 +14,7 @@ struct TimersSheet: View {
   @State private var errorMessage: String?
 
   private let timerManager = TimerManager.shared
-  private static let presets = [1, 3, 5, 10, 15, 30]
+  private static let presets = [1, 5, 10, 30]
 
   private var instruction: RecipeInstruction? {
     recipeDetails.instructions.indices.contains(step) ? recipeDetails.instructions[step] : nil
@@ -108,23 +108,34 @@ struct TimersSheet: View {
     .accessibilityLabel("Start a \(Self.format(seconds: suggestion.seconds)) timer")
   }
 
+  /// One row when it fits, else two rows of two, so larger text sizes never wrap a label.
   private var presets: some View {
-    HStack(spacing: 6) {
-      ForEach(Self.presets, id: \.self) { preset in
-        Button {
-          withAnimation(.snappy) { minutes = min(minutes + preset, DurationDial.maximum) }
-        } label: {
-          Text("+\(preset)")
-            .font(.subheadline.weight(.semibold))
-            .monospacedDigit()
-            .frame(maxWidth: .infinity, minHeight: 40)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.capsule)
-        .accessibilityLabel("Add \(preset) minutes")
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 6) { presetButtons(Self.presets) }
+      Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+        GridRow { presetButtons(Self.presets.prefix(2)) }
+        GridRow { presetButtons(Self.presets.suffix(2)) }
       }
     }
     .sensoryFeedback(.increase, trigger: minutes) { $1 > $0 }
+  }
+
+  private func presetButtons(_ presets: some RandomAccessCollection<Int>) -> some View {
+    ForEach(Array(presets), id: \.self) { preset in
+      Button {
+        withAnimation(.snappy) { minutes = min(minutes + preset, DurationDial.maximum) }
+      } label: {
+        Text("+\(preset)")
+          .font(.subheadline.weight(.semibold))
+          .monospacedDigit()
+          .lineLimit(1)
+          .fixedSize()
+          .frame(maxWidth: .infinity, minHeight: 40)
+      }
+      .buttonStyle(.glass)
+      .buttonBorderShape(.capsule)
+      .accessibilityLabel("Add \(preset) minutes")
+    }
   }
 
   private var startButton: some View {
