@@ -110,6 +110,17 @@ struct StorageTests {
     #expect(try database.read { try RecipeIngredient.fetchCount($0) } == 0)
   }
 
+  @Test func seedsOnlyTheMissingSampleRecipes() throws {
+    var risotto = SampleRecipes.risotto
+    risotto.recipe.name = "My risotto"
+    try save(risotto)
+
+    try database.write { try SampleRecipes.insertMissing(in: $0) }
+
+    #expect(try database.read { try Recipe.fetchCount($0) } == SampleRecipes.all.count)
+    #expect(try fetch(risotto.id)?.recipe.name == "My risotto")
+  }
+
   @Test(arguments: [
     (
       "",

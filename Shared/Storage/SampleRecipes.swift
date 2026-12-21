@@ -142,8 +142,17 @@
           sodiumContent: 820)
       ))
 
+    static let all = [bruschetta, risotto, shakshuka, curry]
+
     static func insert(in db: Database) throws {
-      for recipe in [bruschetta, risotto, shakshuka, curry] { try recipe.save(in: db) }
+      for recipe in all { try recipe.save(in: db) }
+    }
+
+    /// Adds the sample recipes that aren't in the database, and leaves the others as they are.
+    static func insertMissing(in db: Database) throws {
+      for recipe in all where try Recipe.find(recipe.id).fetchCount(db) == 0 {
+        try recipe.save(in: db)
+      }
     }
   }
 #endif

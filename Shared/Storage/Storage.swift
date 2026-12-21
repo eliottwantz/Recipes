@@ -75,10 +75,8 @@ enum Storage {
 
     let database = try SQLiteData.defaultDatabase(path: url.path, configuration: configuration)
     try migrator.migrate(database)
-    #if DEBUG && targetEnvironment(simulator)
-      try database.write { db in
-        if try Recipe.fetchCount(db) == 0 { try SampleRecipes.insert(in: db) }
-      }
+    #if DEBUG
+      try database.write { try SampleRecipes.insertMissing(in: $0) }
     #endif
     return database
   }
