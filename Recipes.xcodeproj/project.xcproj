@@ -88,6 +88,7 @@
           "target": "RecipeShareExtension",
           "exclusions": [
             "Intents/CancelTimerIntent.swift",
+            "Intents/PauseTimerIntent.swift",
             "Model/CookingAlarmMetadata.swift",
             "Services/TimerImages.swift",
           ],
@@ -96,6 +97,7 @@
           "inclusions": [
             "Constants.swift",
             "Intents/CancelTimerIntent.swift",
+            "Intents/PauseTimerIntent.swift",
             "Model/CookingAlarmMetadata.swift",
             "Services/ImageProcessing.swift",
             "Services/TimerImages.swift",

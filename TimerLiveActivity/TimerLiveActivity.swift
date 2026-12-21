@@ -47,16 +47,17 @@ struct TimerLiveActivity: Widget {
               .lineLimit(1)
               .frame(maxWidth: .infinity, alignment: .leading)
 
-            HStack {
-              HStack(spacing: 12) {
-                countdown(attributes: context.attributes, state: context.state, maxWidth: 150)
-                  .font(.system(size: 40, design: .rounded))
-                  .fontWeight(.semibold)
-              }
+            HStack(spacing: 12) {
+              AlarmProgressView(mode: context.state.mode, tintColor: context.attributes.tintColor)
+                .frame(width: 34, height: 34)
+              countdown(attributes: context.attributes, state: context.state, maxWidth: 150)
+                .font(.system(size: 40, design: .rounded))
+                .fontWeight(.semibold)
 
               Spacer()
 
               if let alarmID = context.attributes.metadata?.alarmID {
+                PauseResumeButton(alarmID: alarmID, mode: context.state.mode)
                 CancelButton(alarmID: alarmID)
               }
             }
@@ -135,16 +136,15 @@ struct TimerLiveActivity: Widget {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
 
-        // MARK: Countdown and Cancel Button
-        HStack {
-          HStack {
-            countdown(attributes: attributes, state: state, maxWidth: 280)
-              .font(.system(size: 42, design: .rounded))
-              .fontWeight(.semibold)
-            Spacer()
-          }
-          .frame(maxWidth: .infinity)
-
+        // MARK: Countdown and buttons
+        HStack(spacing: 12) {
+          AlarmProgressView(mode: state.mode, tintColor: attributes.tintColor)
+            .frame(width: 38, height: 38)
+          countdown(attributes: attributes, state: state, maxWidth: 280)
+            .font(.system(size: 42, design: .rounded))
+            .fontWeight(.semibold)
+          Spacer(minLength: 0)
+          PauseResumeButton(alarmID: metadata.alarmID, mode: state.mode)
           CancelButton(alarmID: metadata.alarmID)
         }
       }
@@ -179,13 +179,17 @@ struct TimerLiveActivity: Widget {
       }
     }
     .monospacedDigit()
-    .foregroundStyle(attributes.tintColor)
+    .foregroundStyle(isPaused(state.mode) ? Color.secondary : attributes.tintColor)
     .fontWeight(.semibold)
     .lineLimit(1)
     .minimumScaleFactor(0.6)
     .frame(maxWidth: maxWidth, alignment: .leading)
   }
 
+}
+
+private func isPaused(_ mode: AlarmPresentationState.Mode) -> Bool {
+  if case .paused = mode { true } else { false }
 }
 
 // MARK: - Circular Progress View
@@ -223,18 +227,57 @@ struct AlarmProgressView: View {
   }
 }
 
+/// Pauses a counting timer, or resumes a paused one.
+private struct PauseResumeButton: View {
+  let alarmID: UUID
+  let mode: AlarmPresentationState.Mode
+
+  var body: some View {
+    Group {
+      switch mode {
+      case .countdown:
+        Button(intent: PauseTimerIntent(alarmID: alarmID)) {
+          Label("Pause the timer", systemImage: "pause.fill")
+        }
+      case .paused:
+        Button(intent: ResumeTimerIntent(alarmID: alarmID)) {
+          Label("Resume the timer", systemImage: "play.fill")
+        }
+      default:
+        EmptyView()
+      }
+    }
+    .modifier(RoundButtonStyle())
+  }
+}
+
+/// The same circle for every button, whatever the size of its symbol.
+private struct RoundButtonStyle: ViewModifier {
+  func body(content: Content) -> some View {
+    content
+      .labelStyle(RoundIconLabelStyle())
+      .buttonStyle(.borderedProminent)
+      .buttonBorderShape(.circle)
+      .tint(.gray.opacity(0.3))
+  }
+}
+
+/// Only the icon, in a frame of its own size, so that every circle around one is the same.
+private struct RoundIconLabelStyle: LabelStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.icon
+      .font(.system(size: 18, weight: .semibold))
+      .frame(width: 24, height: 24)
+  }
+}
+
 private struct CancelButton: View {
   let alarmID: UUID
 
   var body: some View {
     Button(intent: CancelTimerIntent(alarmID: alarmID)) {
       Label("Cancel the timer", systemImage: "xmark")
-        .labelStyle(.iconOnly)
-        .font(.system(size: 18))
-        .padding(3)
     }
-    .buttonStyle(.borderedProminent)
-    .buttonBorderShape(.circle)
-    .tint(.gray.opacity(0.3))
+    .modifier(RoundButtonStyle())
   }
 }

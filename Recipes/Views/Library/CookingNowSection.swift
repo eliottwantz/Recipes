@@ -56,9 +56,17 @@ private struct CookingNowCard: View {
         }
         Spacer(minLength: 8)
         TimelineView(.periodic(from: .now, by: 1)) { context in
-          Text(timer.endDate, style: .timer)
-            .font(.title2.weight(.semibold).monospacedDigit())
-            .foregroundStyle(timer.endDate > context.date ? Color.primary : Color.accentColor)
+          Group {
+            if timer.hasEnded(at: context.date) {
+              Label("Done", systemImage: "bell.fill")
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(.red)
+            } else {
+              TimerTime(timer: timer)
+                .foregroundStyle(timer.isPaused ? Color.secondary : Color.primary)
+            }
+          }
+          .font(.title2.weight(.semibold).monospacedDigit())
         }
         Image(systemName: "play.fill")
           .font(.subheadline.weight(.bold))

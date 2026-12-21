@@ -66,6 +66,43 @@ struct CookingTimer: Identifiable, Hashable, Sendable {
   var recipeName = ""
   var instructionStep: Int?
   var endDate: Date = .now
+  /// The length it was started with, or 0 for timers from before it was stored.
+  var durationSeconds = 0
+  /// What was left when it was paused, or nil while it runs.
+  var pausedRemainingSeconds: Int?
+}
+
+extension CookingTimer {
+  var isPaused: Bool { pausedRemainingSeconds != nil }
+
+  func hasEnded(at date: Date) -> Bool { !isPaused && endDate <= date }
+
+  func remainingSeconds(at date: Date) -> Double {
+    pausedRemainingSeconds.map(Double.init) ?? Swift.max(endDate.timeIntervalSince(date), 0)
+  }
+
+  /// Remembers what was left when its alarm was paused: `remaining`, or else what's left now.
+  static func notePaused(_ id: ID, remaining: Int? = nil, in db: Database) throws {
+    guard let timer = try find(id).fetchOne(db), !timer.isPaused else { return }
+    let remaining = remaining ?? Int(timer.remainingSeconds(at: .now).rounded())
+    try find(id).update { $0.pausedRemainingSeconds = #bind(remaining) }.execute(db)
+  }
+
+  static func noteResumed(_ id: ID, in db: Database) throws {
+    guard let remaining = try find(id).fetchOne(db)?.pausedRemainingSeconds else { return }
+    let endDate = Date.now.addingTimeInterval(TimeInterval(remaining))
+    try find(id).update {
+      $0.pausedRemainingSeconds = #bind(nil)
+      $0.endDate = #bind(endDate)
+    }
+    .execute(db)
+  }
+
+  /// How much is left, from 1 when it starts to 0 when it ends.
+  func fractionRemaining(at date: Date) -> Double {
+    guard durationSeconds > 0 else { return hasEnded(at: date) ? 0 : 1 }
+    return Swift.min(remainingSeconds(at: date) / Double(durationSeconds), 1)
+  }
 }
 
 extension Recipe {

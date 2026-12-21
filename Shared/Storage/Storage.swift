@@ -172,6 +172,19 @@ enum Storage {
         """
       ).execute(db)
     }
+    // Timers stay on the device, so this doesn't change the iCloud schema.
+    migrator.registerMigration("Add timer lengths and pauses") { db in
+      try #sql(
+        """
+        ALTER TABLE "cooking_timers" ADD COLUMN "durationSeconds" INTEGER NOT NULL DEFAULT 0
+        """
+      ).execute(db)
+      try #sql(
+        """
+        ALTER TABLE "cooking_timers" ADD COLUMN "pausedRemainingSeconds" INTEGER
+        """
+      ).execute(db)
+    }
     return migrator
   }()
 

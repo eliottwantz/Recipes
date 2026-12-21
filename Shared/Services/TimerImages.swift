@@ -11,6 +11,10 @@ enum TimerImages {
     try? image.write(to: url, options: .atomic)
   }
 
+  static func data(for timerID: UUID) -> Data? {
+    url(for: timerID).flatMap { try? Data(contentsOf: $0) }
+  }
+
   static func load(for timerID: UUID) -> Image? {
     url(for: timerID)
       .flatMap { UIImage(contentsOfFile: $0.path) }

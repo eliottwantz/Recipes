@@ -16,7 +16,6 @@ struct RecipeCookingScreen: View {
   @State private var checkedIngredients: Set<RecipeIngredient.ID> = []
   @State private var showsIngredients = false
   @State private var showsTimers = false
-  @State private var timerDuration = TimerDuration()
   @State private var faceTracking = FaceTrackingManager()
 
   private var instructions: [RecipeInstruction] { recipeDetails.instructions }
@@ -41,11 +40,9 @@ struct RecipeCookingScreen: View {
               .padding(.horizontal, 20)
               .padding(.top, 6)
             if !TimerManager.shared.timers.isEmpty {
-              TimersStrip(recipeId: recipeDetails.id) {
-                showsIngredients = false
-                showsTimers = true
-              }
-              .padding(.top, 14)
+              TimerPills(recipeId: recipeDetails.id, onGoToStep: goToStep)
+                .padding(.top, 12)
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
             pages
             StepButtons(step: step, count: instructions.count) {
@@ -55,6 +52,7 @@ struct RecipeCookingScreen: View {
         }
         .padding(.bottom, showsIngredients ? geometry.size.height * 0.45 : 0)
         .animation(.easeOut(duration: 0.25), value: showsIngredients)
+        .animation(.snappy, value: TimerManager.shared.timers.isEmpty)
         .background(.black)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
@@ -65,7 +63,7 @@ struct RecipeCookingScreen: View {
             ToolbarSpacer(.fixed, placement: .primaryAction)
           }
           ToolbarItemGroup(placement: .primaryAction) {
-            timersButton(width: geometry.size.width)
+            timersButton
             Button("Ingredients", systemImage: "list.bullet") {
               showsTimers = false
               showsIngredients.toggle()
@@ -83,6 +81,19 @@ struct RecipeCookingScreen: View {
         .presentationContentInteraction(.scrolls)
         .presentationBackgroundInteraction(.enabled)
       }
+    }
+    // Not on the same view as the ingredients sheet, which may still be closing.
+    .sheet(isPresented: $showsTimers) {
+      TimersSheet(recipeDetails: recipeDetails, step: step.wrappedValue) { index in
+        showsTimers = false
+        goToStep(index)
+      } onStart: { seconds in
+        showsTimers = false
+        showStartedToast(seconds: seconds)
+      }
+      .presentationDetents(
+        TimerManager.shared.timers.isEmpty ? [.fraction(0.65), .large] : [.large])
+      .preferredColorScheme(.dark)
     }
     .preferredColorScheme(.dark)
     .toastPresenter()
@@ -104,9 +115,8 @@ struct RecipeCookingScreen: View {
             ingredients: recipeDetails.ingredients(usedIn: instruction), scaleFactor: scaleFactor,
             checkedIDs: $checkedIngredients
           ) { time in
-            timerDuration = TimerDuration(totalSeconds: time.totalSeconds)
-            showsIngredients = false
-            showsTimers = true
+            // Tapping a time in the step is asking for that timer.
+            startTimer(seconds: time.totalSeconds, step: index)
           }
         }
       }
@@ -116,23 +126,39 @@ struct RecipeCookingScreen: View {
 
   // MARK: - Timers
 
-  private func timersButton(width: CGFloat) -> some View {
+  private var timersButton: some View {
     let timerCount = TimerManager.shared.timers.count
-    return Button("Start timer", systemImage: "timer") {
+    return Button("Timers", systemImage: "timer") {
       showsIngredients = false
-      showsTimers.toggle()
+      showsTimers = true
     }
     .sensoryFeedback(.success, trigger: timerCount) { $1 > $0 }
     .badge(timerCount)
-    .popover(isPresented: $showsTimers) {
-      TimersPopover(
-        recipeDetails: recipeDetails, step: step.wrappedValue, duration: $timerDuration
-      )
-      // A popover keeps a margin from the screen's edges, so it can't be as wide as the screen.
-      .frame(width: min(width - 32, 420))
-      .fixedSize(horizontal: false, vertical: true)
-      .presentationCompactAdaptation(.popover)
+  }
+
+  private func goToStep(_ index: Int) {
+    withAnimation { step.wrappedValue = index }
+  }
+
+  /// Starts a timer without asking, for a tap on a time in the step or a gesture.
+  private func startTimer(seconds: Int, step index: Int) {
+    Task {
+      do {
+        try await TimerManager.shared.start(seconds: seconds, for: recipeDetails, step: index)
+        showStartedToast(seconds: seconds)
+      } catch {
+        ToastManager.shared.show(
+          icon: "exclamationmark.triangle.fill", title: "The timer could not be started",
+          subtitle: LocalizedStringKey(error.localizedDescription), tint: .red)
+      }
     }
+  }
+
+  private func showStartedToast(seconds: Int) {
+    let duration = Duration.seconds(seconds)
+      .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    ToastManager.shared.show(
+      icon: "timer", title: "Timer started", subtitle: LocalizedStringKey(duration), tint: .accent)
   }
 
   // MARK: - Hands-free mode
@@ -189,21 +215,7 @@ struct RecipeCookingScreen: View {
       ToastManager.shared.show(icon: "timer", title: "No time in this step to start a timer for")
       return
     }
-    let duration = Duration.seconds(time.totalSeconds)
-      .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
-    Task {
-      do {
-        try await TimerManager.shared.start(
-          seconds: time.totalSeconds, for: recipeDetails, step: index)
-        ToastManager.shared.show(
-          icon: "timer", title: "Timer started", subtitle: LocalizedStringKey(duration),
-          tint: .accent)
-      } catch {
-        ToastManager.shared.show(
-          icon: "exclamationmark.triangle.fill", title: "The timer could not be started",
-          subtitle: LocalizedStringKey(error.localizedDescription), tint: .red)
-      }
-    }
+    startTimer(seconds: time.totalSeconds, step: index)
   }
 }
 
@@ -223,52 +235,6 @@ private struct StepProgress: View {
     .animation(.snappy, value: step)
     .accessibilityElement()
     .accessibilityLabel("Step \(step + 1) of \(count)")
-  }
-}
-
-/// The running timers, ringing ones first in the accent color.
-private struct TimersStrip: View {
-  let recipeId: Recipe.ID
-  let onTap: () -> Void
-
-  var body: some View {
-    ScrollView(.horizontal) {
-      HStack(spacing: 8) {
-        ForEach(TimerManager.shared.timers) { timer in
-          Button(action: onTap) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-              let hasEnded = timer.endDate <= context.date
-              HStack(spacing: 10) {
-                Image(systemName: hasEnded ? "bell.fill" : "timer")
-                  .font(.title3.weight(.semibold))
-                  .symbolEffect(.wiggle, isActive: hasEnded)
-                VStack(alignment: .leading, spacing: 0) {
-                  Text(timer.endDate, style: .timer)
-                    .font(.title2.weight(.bold).monospacedDigit())
-                  Group {
-                    if timer.recipeId != recipeId {
-                      Text(timer.recipeName)
-                    } else if let step = timer.instructionStep {
-                      Text("Step \(step + 1)")
-                    }
-                  }
-                  .font(.caption.weight(.semibold))
-                  .lineLimit(1)
-                  .opacity(0.7)
-                }
-              }
-              .foregroundStyle(hasEnded ? .black : .white)
-              .padding(.horizontal, 14)
-              .padding(.vertical, 8)
-              .background(hasEnded ? Color.accentColor : Color.white.opacity(0.1), in: .rect(cornerRadius: 18))
-            }
-          }
-          .buttonStyle(.plain)
-        }
-      }
-      .padding(.horizontal, 20)
-    }
-    .scrollIndicators(.hidden)
   }
 }
 
