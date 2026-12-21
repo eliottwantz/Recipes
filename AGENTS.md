@@ -1,0 +1,47 @@
+# Agent notes
+
+Read [README.md](README.md) first. It covers the environments, releasing and the database rules. This file adds what an agent needs while working.
+
+## Project
+
+- SwiftUI app for iOS 27 with Liquid Glass, in Swift 6. Data uses SQLiteData (`@FetchAll`, `@FetchOne`) and syncs through CloudKit's SyncEngine. Timers use AlarmKit and ActivityKit. Tests use Swift Testing.
+- Targets:
+  - `Recipes`: the app.
+  - `RecipeShareExtension`: the share extension.
+  - `TimerLiveActivity`: the widget extension that shows the timers' Live Activity.
+  - `RecipesTests`: the tests.
+- `Shared/` holds code used by the app and the share extension. The widget only gets a few files from it, listed as membership exceptions in the project.
+- The Cloudflare Worker that receives recipes from Muse is in `worker/`. See [worker/README.md](worker/README.md).
+- Use `mise run build`, `mise run test` and `mise run check`. `mise tasks` lists the rest.
+
+## The Xcode project
+
+- Use `xcrun xcodeproj --help` to inspect and change `Recipes.xcodeproj`: targets, groups, build settings, packages and xcconfigs. `xcrun xcodeproj help <subcommand>` explains each subcommand. Don't hand-edit the project file.
+- The folders are filesystem-synchronized groups, so a new file joins its folder's target automatically. To add a file to another target, or keep it out of one, use `xcrun xcodeproj group include` or `group exclude`. Example: a `Shared/` file the widget needs.
+- The widget extension can't link SQLiteData or the schema. Code it shares, such as App Intents, must only use AlarmKit and Foundation. The app picks up the changes when it reconciles.
+- Build settings live in `Configuration/*.xcconfig`. Debug builds the development app and Release builds the production one.
+
+## UI work
+
+- **Test every UI change with a larger Dynamic Type size**, not just the default. Use at least `accessibility-large`. The owner uses a large text size on their iPhone. Layouts that fit at the default size have wrapped or clipped for them.
+  - Keep short labels on one line with `.lineLimit(1)`. When a row stops fitting, switch to another layout with `ViewThatFits` or `dynamicTypeSize.isAccessibilitySize` rather than shrinking text.
+  - Set the simulator's text size with `agent-device settings text-size <size>`, then relaunch the app. Afterwards, set it back to `large`.
+- Check dark mode too. The cooking screen is always dark.
+- The simulator has no Face ID or TrueDepth camera, so hands-free mode (`FaceTrackingManager.isSupported`) only shows on a real iPhone. iCloud sync is off in the simulator.
+
+## Strings
+
+- The app is in English and French. Every user-facing string needs a French translation in `Localizable.xcstrings`. Strings for `Info.plist` go in `Recipes-InfoPlist.xcstrings`.
+- Keep strings used only in `#Preview` out of the catalog. When Xcode marks them stale, that is correct.
+
+## Database
+
+- Follow the README: only add migrations, tables and nullable or defaulted columns. Never change a migration that has shipped.
+- Sample recipes are seeded in Debug, after the SyncEngine attaches (`SampleRecipes.insertMissing`). Rows written before the sync engine starts are never uploaded.
+- Tables that stay on the device, like `cooking_timers`, don't touch the iCloud schema.
+
+## Version control
+
+- The repository uses jj, colocated with git. Use `jj` rather than `git` to commit (`jj describe`, `jj new`, `jj squash`).
+- `main` is a bookmark: `jj bookmark set main -r @`. Release builds are tagged `v<version>+<build>`.
+- The owner pushes, deploys the Worker and changes the Production CloudKit schema. Don't do any of these for them.
