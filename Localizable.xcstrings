@@ -1229,6 +1229,16 @@
         }
       }
     },
+    "No time in this step to start a timer for" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune durée dans cette étape pour lancer un minuteur"
+          }
+        }
+      }
+    },
     "None of your recipes use these yet" : {
       "localizations" : {
         "fr" : {
@@ -2304,12 +2314,22 @@
         }
       }
     },
-    "Wink right for next, left for back" : {
+    "Wink right for next, left for back, and raise your eyebrows to start the step's timer" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clin d'œil droit pour avancer, gauche pour reculer"
+            "value" : "Clignez de l’œil droit pour avancer, du gauche pour revenir, et levez les sourcils pour lancer le minuteur de l’étape"
+          }
+        }
+      }
+    },
+    "Wink to change step, raise your eyebrows for its timer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clignez de l’œil pour changer d’étape, levez les sourcils pour son minuteur"
           }
         }
       }

@@ -130,7 +130,9 @@ struct RecipeCookingScreen: View {
       TimersPopover(
         recipeDetails: recipeDetails, step: step.wrappedValue, duration: $timerDuration
       )
-      .frame(width: width)
+      // A popover keeps a margin from the screen's edges, so it can't be as wide as the screen.
+      .frame(width: min(width - 32, 420))
+      .fixedSize(horizontal: false, vertical: true)
       .presentationCompactAdaptation(.popover)
     }
   }
@@ -148,7 +150,7 @@ struct RecipeCookingScreen: View {
           faceTracking.start(onGesture: handle)
           ToastManager.shared.show(
             icon: "hand.raised.fill", title: "Hands-free",
-            subtitle: "Wink right for next, left for back", tint: .green)
+            subtitle: "Wink to change step, raise your eyebrows for its timer", tint: .green)
         }
       }
     } label: {
@@ -172,7 +174,7 @@ struct RecipeCookingScreen: View {
     .buttonStyle(.plain)
     .accessibilityLabel("Hands-free")
     .accessibilityValue(faceTracking.isTracking ? Text("On") : Text("Off"))
-    .accessibilityHint("Wink right for next, left for back")
+    .accessibilityHint("Wink right for next, left for back, and raise your eyebrows to start the step's timer")
     .sensoryFeedback(.selection, trigger: faceTracking.isTracking)
   }
 
@@ -185,8 +187,36 @@ struct RecipeCookingScreen: View {
     case .openMouth:
       showsTimers = false
       showsIngredients.toggle()
+    case .raisedEyebrows:
+      startStepTimer()
     case .rightWink, .leftWink:
       break
+    }
+  }
+
+  /// Starts a timer for the first time the step mentions, without asking: hands are busy.
+  private func startStepTimer() {
+    let index = step.wrappedValue
+    guard instructions.indices.contains(index),
+      let time = instructions[index].text.detectTimes().first
+    else {
+      ToastManager.shared.show(icon: "timer", title: "No time in this step to start a timer for")
+      return
+    }
+    let duration = Duration.seconds(time.totalSeconds)
+      .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    Task {
+      do {
+        try await TimerManager.shared.start(
+          seconds: time.totalSeconds, for: recipeDetails, step: index)
+        ToastManager.shared.show(
+          icon: "timer", title: "Timer started", subtitle: LocalizedStringKey(duration),
+          tint: .accent)
+      } catch {
+        ToastManager.shared.show(
+          icon: "exclamationmark.triangle.fill", title: "The timer could not be started",
+          subtitle: LocalizedStringKey(error.localizedDescription), tint: .red)
+      }
     }
   }
 }

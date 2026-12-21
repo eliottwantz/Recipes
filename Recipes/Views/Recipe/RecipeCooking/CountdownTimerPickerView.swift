@@ -35,12 +35,13 @@ struct CountdownTimerPickerView: View {
   let onCancel: () -> Void
 
   var body: some View {
-    VStack(spacing: 0) {
+    VStack(spacing: 16) {
       HStack(spacing: 0) {
         picker("Hours", unit: "h", range: 0..<24, selection: $duration.hours)
         picker("Minutes", unit: "min", range: 0..<60, selection: $duration.minutes)
         picker("Seconds", unit: "s", range: 0..<60, selection: $duration.seconds)
       }
+      .frame(height: 200)
 
       HStack(spacing: 12) {
         ForEach([1, 5, 10], id: \.self) { minutes in
@@ -54,7 +55,6 @@ struct CountdownTimerPickerView: View {
           .buttonSizing(.flexible)
         }
       }
-      .padding(.bottom)
 
       HStack(spacing: 12) {
         Button("Cancel", action: onCancel)
@@ -79,6 +79,10 @@ struct CountdownTimerPickerView: View {
       ForEach(range, id: \.self) { Text("\($0)") }
     }
     .pickerStyle(.wheel)
+    // A wheel asks for more width than a third of the popover, which would push the whole popover
+    // past its margins.
+    .frame(minWidth: 0, maxWidth: .infinity)
+    .clipped()
     .overlay {
       Text(unit)
         .fontWeight(.semibold)

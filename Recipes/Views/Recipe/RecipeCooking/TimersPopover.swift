@@ -13,7 +13,7 @@ struct TimersPopover: View {
   private let timerManager = TimerManager.shared
 
   var body: some View {
-    VStack(spacing: 0) {
+    VStack(spacing: 16) {
       if !timerManager.timers.isEmpty {
         ScrollView {
           LazyVStack(spacing: 10) {
@@ -28,10 +28,8 @@ struct TimersPopover: View {
       }
 
       CountdownTimerPickerView(duration: $duration, onStart: start) { dismiss() }
-        .frame(height: 300)
     }
-    .padding(.horizontal, 20)
-    .padding(.vertical, 12)
+    .padding(20)
     .overlay {
       if showsConfirmation {
         TimerConfirmationOverlay { dismiss() }
