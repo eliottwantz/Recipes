@@ -27,6 +27,19 @@ enum Storage {
           startImmediately: startsSync
         )
       #endif
+
+      // After the sync engine, which only sends the changes it sees being made. Only in the app,
+      // which is the one to notice and send changes.
+      #if DEBUG
+        if startsSync {
+          try database.write { db in
+            try SampleRecipes.insertMissing(in: db)
+            #if !targetEnvironment(simulator)
+              try SampleRecipes.sendUnsent(in: db)
+            #endif
+          }
+        }
+      #endif
     }
   }
 
@@ -75,9 +88,6 @@ enum Storage {
 
     let database = try SQLiteData.defaultDatabase(path: url.path, configuration: configuration)
     try migrator.migrate(database)
-    #if DEBUG
-      try database.write { try SampleRecipes.insertMissing(in: $0) }
-    #endif
     return database
   }
 

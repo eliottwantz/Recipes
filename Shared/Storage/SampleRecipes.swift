@@ -154,5 +154,22 @@
         try recipe.save(in: db)
       }
     }
+
+    /// Earlier builds added the sample recipes before the sync engine was watching, so it never
+    /// sent them, and iCloud rejected the photos added to them. Rewriting their rows unchanged
+    /// makes the sync engine record and send them.
+    static func sendUnsent(in db: Database) throws {
+      for recipe in all {
+        guard try Recipe.find(recipe.id).fetchCount(db) == 1,
+          try SyncMetadata.find(recipe.recipe.syncMetadataID).fetchCount(db) == 0
+        else { continue }
+        let id = recipe.id
+        try Recipe.find(id).update { $0.name = $0.name }.execute(db)
+        try RecipeIngredient.where { $0.recipeId.eq(id) }.update { $0.text = $0.text }.execute(db)
+        try RecipeInstruction.where { $0.recipeId.eq(id) }.update { $0.text = $0.text }.execute(db)
+        try RecipePhoto.where { $0.recipeId.eq(id) }.update { $0.position = $0.position }
+          .execute(db)
+      }
+    }
   }
 #endif
