@@ -7,7 +7,10 @@ struct PhotosSection: View {
   let recipeDetails: RecipeDetails
 
   @Dependency(\.defaultDatabase) private var database
-  @State private var openedPhoto: RecipePhoto?
+  @State private var showsViewer = false
+  /// The photo open in the viewer, which it closes back into.
+  @State private var viewedPhotoID: RecipePhoto.ID?
+  @Namespace private var transition
   @State private var showsPicker = false
   @State private var pickedItems: [PhotosPickerItem] = []
   @State private var showsCamera = false
@@ -33,13 +36,15 @@ struct PhotosSection: View {
           HStack(spacing: 12) {
             ForEach(recipeDetails.photos) { photo in
               Button {
-                openedPhoto = photo
+                viewedPhotoID = photo.id
+                showsViewer = true
               } label: {
                 DataImage(photo.photoData)
                   .frame(width: 200, height: 200)
                   .clipShape(.rect(cornerRadius: 20))
               }
               .buttonStyle(.plain)
+              .matchedTransitionSource(id: photo.id, in: transition)
               .accessibilityLabel("Open photo")
             }
           }
@@ -58,8 +63,9 @@ struct PhotosSection: View {
         }
       }
     }
-    .fullScreenCover(item: $openedPhoto) { photo in
-      ImageCarouselView(photos: recipeDetails.photos, selectedPhotoID: photo.id)
+    .fullScreenCover(isPresented: $showsViewer) {
+      ImageCarouselView(recipeId: recipeDetails.id, selection: $viewedPhotoID)
+        .navigationTransition(.zoom(sourceID: viewedPhotoID, in: transition))
     }
     .fullScreenCover(isPresented: $showsCamera) {
       CameraView { data in
