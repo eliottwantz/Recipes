@@ -19,6 +19,7 @@ struct LibraryScreen: View {
   @State private var recipesToDelete: [Recipe.ID] = []
   @State private var showsLinkPrompt = false
   @State private var errorMessage: String?
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   private let timerManager = TimerManager.shared
 
@@ -93,7 +94,9 @@ struct LibraryScreen: View {
   // MARK: - Grid
 
   private var grid: some View {
-    LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 12)], spacing: 12) {
+    // One card per row at accessibility sizes, so names and facts aren't cut short.
+    let width: CGFloat = typeSize.isAccessibilitySize ? 300 : 158
+    return LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 12)], spacing: 12) {
       ForEach(visibleRecipes) { recipe in
         if isSelecting {
           Button {

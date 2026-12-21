@@ -8,6 +8,7 @@ struct RecipeCard: View {
   var isSelected: Bool?
   /// Loaded per card, so only for the recipes on screen.
   @FetchOne private var thumbnail: Data?
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   init(recipe: Recipe, isSelected: Bool? = nil) {
     self.recipe = recipe
@@ -25,7 +26,8 @@ struct RecipeCard: View {
       VStack(alignment: .leading, spacing: 3) {
         Text(recipe.name)
           .font(.subheadline.weight(.semibold))
-          .lineLimit(2, reservesSpace: true)
+          // Cards side by side keep the same height; alone on their row, they needn't.
+          .lineLimit(typeSize >= .xLarge ? 3 : 2, reservesSpace: !typeSize.isAccessibilitySize)
           .multilineTextAlignment(.leading)
         RecipeFacts(recipe: recipe)
           .font(.caption)
@@ -57,23 +59,38 @@ struct RecipeCard: View {
   }
 }
 
-/// "45 min · 4 servings", leaving out what isn't known.
+/// "45 min · 4 servings", leaving out what isn't known. The time and servings go on two lines when
+/// one is too narrow, rather than being cut short.
 struct RecipeFacts: View {
   let recipe: Recipe
 
   var body: some View {
-    HStack(spacing: 4) {
-      if recipe.totalTimeMinutes > 0 {
-        Text(recipe.totalTimeMinutes.formattedAsMinutes)
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 4) {
+        time
+        if recipe.totalTimeMinutes > 0, recipe.servings > 0 {
+          Text(verbatim: "·").accessibilityHidden(true)
+        }
+        servings
       }
-      if recipe.totalTimeMinutes > 0, recipe.servings > 0 {
-        Text(verbatim: "·").accessibilityHidden(true)
-      }
-      if recipe.servings > 0 {
-        Text("^[\(recipe.servings) serving](inflect: true)")
+      VStack(alignment: .leading, spacing: 2) {
+        time
+        servings
       }
     }
     .lineLimit(1)
+  }
+
+  @ViewBuilder private var time: some View {
+    if recipe.totalTimeMinutes > 0 {
+      Text(recipe.totalTimeMinutes.formattedAsMinutes)
+    }
+  }
+
+  @ViewBuilder private var servings: some View {
+    if recipe.servings > 0 {
+      Text("^[\(recipe.servings) serving](inflect: true)")
+    }
   }
 }
 
