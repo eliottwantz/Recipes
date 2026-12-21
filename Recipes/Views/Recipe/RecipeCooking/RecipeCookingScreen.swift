@@ -40,6 +40,12 @@ struct RecipeCookingScreen: View {
             StepProgress(step: step.wrappedValue, count: instructions.count)
               .padding(.horizontal, 20)
               .padding(.top, 6)
+            if FaceTrackingManager.isSupported {
+              handsFreeButton
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+            }
             if !TimerManager.shared.timers.isEmpty {
               TimersStrip(recipeId: recipeDetails.id) {
                 showsIngredients = false
@@ -61,7 +67,6 @@ struct RecipeCookingScreen: View {
             Button(role: .close) { AppRouter.shared.closeCookingScreen() }
           }
           ToolbarItemGroup(placement: .primaryAction) {
-            if FaceTrackingManager.isSupported { handsFreeButton }
             timersButton(width: geometry.size.width)
             Button("Ingredients", systemImage: "list.bullet") {
               showsTimers = false
@@ -109,22 +114,6 @@ struct RecipeCookingScreen: View {
       }
     }
     .tabViewStyle(.page(indexDisplayMode: .never))
-    .overlay(alignment: .topTrailing) {
-      if faceTracking.isTracking {
-        HStack(spacing: 6) {
-          Circle().fill(.green).frame(width: 7, height: 7)
-          Text("Hands-free")
-        }
-        .font(.caption.weight(.bold).monospaced())
-        .foregroundStyle(.green)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(.green.opacity(0.15), in: .capsule)
-        .padding(.trailing, 20)
-        .padding(.top, 14)
-        .transition(.opacity)
-      }
-    }
   }
 
   // MARK: - Timers
@@ -148,12 +137,11 @@ struct RecipeCookingScreen: View {
 
   // MARK: - Hands-free mode
 
+  /// Turns on winking to change steps, and opening the mouth to show the ingredients. Labelled
+  /// and at the top of the screen, so it's easy to find and shows when it's on.
   private var handsFreeButton: some View {
-    Button(
-      "Hands-free",
-      systemImage: faceTracking.isTracking ? "hand.raised.fill" : "hand.raised.slash"
-    ) {
-      withAnimation {
+    Button {
+      withAnimation(.snappy) {
         if faceTracking.isTracking {
           faceTracking.stop()
         } else {
@@ -163,7 +151,29 @@ struct RecipeCookingScreen: View {
             subtitle: "Wink right for next, left for back", tint: .green)
         }
       }
+    } label: {
+      HStack(spacing: 8) {
+        Image(systemName: faceTracking.isTracking ? "hand.raised.fill" : "hand.raised")
+          .symbolEffect(.pulse, isActive: faceTracking.isTracking)
+        if faceTracking.isTracking {
+          Text("Hands-free · wink to change step")
+        } else {
+          Text("Hands-free")
+        }
+      }
+      .font(.subheadline.weight(.semibold))
+      .foregroundStyle(faceTracking.isTracking ? Color.green : .primary)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 9)
+      .glassEffect(
+        faceTracking.isTracking ? .regular.tint(.green.opacity(0.25)).interactive() : .regular.interactive(),
+        in: .capsule)
     }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Hands-free")
+    .accessibilityValue(faceTracking.isTracking ? Text("On") : Text("Off"))
+    .accessibilityHint("Wink right for next, left for back")
+    .sensoryFeedback(.selection, trigger: faceTracking.isTracking)
   }
 
   private func handle(_ gesture: FaceTrackingManager.Gesture) {
