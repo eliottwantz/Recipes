@@ -111,9 +111,15 @@ struct StorageTests {
   }
 
   @Test(arguments: [
-    ("", ["Creamy Mushroom Risotto", "Crème & one-pot soup", "Heirloom Tomato Bruschetta"]),
+    (
+      "",
+      [
+        "Creamy Mushroom Risotto", "Crème & one-pot soup", "Heirloom Tomato Bruschetta",
+        "Thai Green Curry", "Weeknight Shakshuka",
+      ]
+    ),
     ("risotto", ["Creamy Mushroom Risotto"]),
-    ("ba", ["Heirloom Tomato Bruschetta"]),
+    ("ba", ["Heirloom Tomato Bruschetta", "Thai Green Curry"]),
     ("garlic butter", ["Creamy Mushroom Risotto"]),
     ("CREME", ["Crème & one-pot soup"]),
     ("& one-pot", ["Crème & one-pot soup"]),

@@ -7,82 +7,131 @@
 
 import SwiftUI
 
+/// A recipe under its photo, with its ingredients and steps as tabs.
 struct RecipeDetailView: View {
   let recipeDetails: RecipeDetails
   @Binding var scaleFactor: Double
 
+  private enum Part: Hashable {
+    case ingredients, steps
+  }
+
+  @State private var part = Part.ingredients
+  @State private var showsTitle = false
+
   private var recipe: Recipe { recipeDetails.recipe }
+  private static let heroHeight: CGFloat = 380
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 24) {
-        RecipeHeaderView(recipeDetails: recipeDetails, scaleFactor: scaleFactor)
+      VStack(spacing: 0) {
+        RecipeHero(recipeDetails: recipeDetails, height: Self.heroHeight)
+        content
+          .padding(.horizontal, 16)
+          .padding(.top, 20)
+          .padding(.bottom, 24)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Color.screenBackground, in: .rect(topLeadingRadius: 30, topTrailingRadius: 30))
+          .padding(.top, -30)
+      }
+    }
+    .background(Color.screenBackground)
+    .ignoresSafeArea(.container, edges: .top)
+    .onScrollGeometryChange(for: Bool.self) { geometry in
+      geometry.contentOffset.y > Self.heroHeight - 120
+    } action: { _, isPastHero in
+      withAnimation(.easeOut(duration: 0.2)) { showsTitle = isPastHero }
+    }
+    .navigationTitle(showsTitle ? recipe.name : "")
+    .navigationBarTitleDisplayMode(.inline)
+    .safeAreaBar(edge: .bottom) {
+      if !recipeDetails.instructions.isEmpty { startButton }
+    }
+    .onAppear {
+      if recipeDetails.ingredients.isEmpty { part = .steps }
+    }
+  }
 
-        if recipe.summary != nil || !tags.isEmpty {
-          VStack(alignment: .leading, spacing: 12) {
-            if let summary = recipe.summary { Text(summary) }
-            if !tags.isEmpty {
-              Text(tags.joined(separator: " · "))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            }
-          }
-        }
+  @ViewBuilder private var content: some View {
+    VStack(alignment: .leading, spacing: 26) {
+      if let summary = recipe.summary {
+        Text(summary)
+          .foregroundStyle(.secondary)
+      }
 
-        if let notes = recipe.notes {
-          DetailSection("Notes") { Text(notes).detailCard() }
+      if !recipeDetails.ingredients.isEmpty, !recipeDetails.instructions.isEmpty {
+        Picker("Show", selection: $part.animation(.snappy)) {
+          Text("Ingredients").tag(Part.ingredients)
+          Text("Steps · \(recipeDetails.instructions.count)").tag(Part.steps)
         }
-        if !recipeDetails.ingredients.isEmpty {
-          IngredientsSection(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
-        }
-        if !recipeDetails.instructions.isEmpty {
-          instructions
-        }
-        PhotosSection(recipeDetails: recipeDetails)
-        if let nutrition = recipe.nutrition {
-          NutritionSection(nutrition: nutrition)
-        }
-        if recipe.author != nil || recipe.websiteURL != nil {
-          source
+        .pickerStyle(.segmented)
+        .controlSize(.large)
+      }
+
+      switch part {
+      case .ingredients where !recipeDetails.ingredients.isEmpty:
+        IngredientsSection(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
+          .transition(.opacity)
+      case .steps where !recipeDetails.instructions.isEmpty:
+        StepsSection(instructions: recipeDetails.instructions)
+          .transition(.opacity)
+      default:
+        EmptyView()
+      }
+
+      if let notes = recipe.notes {
+        DetailSection("Notes") { Text(notes).detailCard() }
+      }
+      PhotosSection(recipeDetails: recipeDetails)
+      if let nutrition = recipe.nutrition, !nutrition.isEmpty {
+        NutritionSection(nutrition: nutrition)
+      }
+      if recipe.author != nil || recipe.websiteURL != nil {
+        source
+      }
+      if !tags.isEmpty {
+        tagList
+      }
+    }
+  }
+
+  /// Categories, cuisine and keywords: useful for searching, so they come last.
+  private var tagList: some View {
+    DetailSection("Tags") {
+      FlowLayout(spacing: 6) {
+        ForEach(tags, id: \.self) { tag in
+          Text(verbatim: tag)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.cardBackground, in: .capsule)
         }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, 13)
-      .padding(.bottom, 10)
     }
-    .darkPrimaryLightSecondaryBackgroundColor()
+  }
+
+  private var startButton: some View {
+    Button {
+      AppRouter.shared.openCookingScreen(for: recipeDetails.id, scaleFactor: scaleFactor)
+    } label: {
+      Label("Start cooking", systemImage: "play.fill")
+        .font(.headline)
+        .foregroundStyle(Color.accentForeground)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+    .buttonStyle(.glassProminent)
+    .controlSize(.large)
+    .padding(.horizontal, 16)
+    .padding(.bottom, 4)
   }
 
   private var tags: [String] {
     [recipe.category, recipe.cuisine, recipe.keywords].compactMap(\.self)
       .flatMap { $0.split(separator: ",") }
       .map { $0.trimmingCharacters(in: .whitespaces) }
-  }
-
-  private var instructions: some View {
-    DetailSection("Instructions") {
-      VStack(alignment: .leading, spacing: 20) {
-        ForEach(Array(recipeDetails.instructions.enumerated()), id: \.element.id) { index, step in
-          if let section = step.section,
-            index == 0 || recipeDetails.instructions[index - 1].section != section
-          {
-            Text(section)
-              .font(.headline)
-              .accessibilityAddTraits(.isHeader)
-          }
-          HStack(alignment: .firstTextBaseline) {
-            Text("\(index + 1)")
-              .font(.body.weight(.semibold))
-              .foregroundStyle(Color.accentContrasting)
-              .padding(.horizontal, 6)
-              .frame(minWidth: 24, minHeight: 24)
-              .background(.tint, in: .capsule)
-            Text(step.text)
-          }
-          .detailCard()
-        }
-      }
-    }
+      .filter { !$0.isEmpty }
   }
 
   private var source: some View {
@@ -108,6 +157,101 @@ struct RecipeDetailView: View {
   }
 }
 
+/// The photo, or artwork, stretching when pulled down, with the name and key facts over it.
+private struct RecipeHero: View {
+  let recipeDetails: RecipeDetails
+  let height: CGFloat
+
+  private var recipe: Recipe { recipeDetails.recipe }
+
+  var body: some View {
+    GeometryReader { geometry in
+      let pull = max(0, geometry.frame(in: .scrollView).minY)
+      RecipeArtwork(photo: recipeDetails.photos.first?.photoData, recipe: recipe)
+        .frame(width: geometry.size.width, height: geometry.size.height + pull)
+        .clipped()
+        .overlay {
+          LinearGradient(
+            stops: [
+              .init(color: .black.opacity(0.35), location: 0),
+              .init(color: .clear, location: 0.3),
+              .init(color: .clear, location: 0.5),
+              .init(color: .black.opacity(0.7), location: 1),
+            ],
+            startPoint: .top, endPoint: .bottom)
+        }
+        .offset(y: -pull)
+    }
+    .frame(height: height)
+    .overlay(alignment: .bottomLeading) {
+      VStack(alignment: .leading, spacing: 12) {
+        Text(recipe.name)
+          .font(.largeTitle.bold())
+          .foregroundStyle(.white)
+          .lineLimit(3)
+          .minimumScaleFactor(0.7)
+          .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+          .accessibilityAddTraits(.isHeader)
+        if !facts.isEmpty {
+          HStack(spacing: 6) {
+            ForEach(facts, id: \.text) { fact in
+              Label(fact.text, systemImage: fact.symbol)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .glassEffect(.clear, in: .capsule)
+            }
+          }
+        }
+      }
+      .padding(.horizontal, 16)
+      .padding(.bottom, 48)
+    }
+  }
+
+  private var facts: [(text: String, symbol: String)] {
+    var facts: [(String, String)] = []
+    if recipe.totalTimeMinutes > 0 { facts.append((recipe.totalTimeMinutes.formattedAsMinutes, "clock")) }
+    if let calories = recipe.nutrition?.calories {
+      facts.append((calories.formatted(.number.precision(.fractionLength(0))) + " kcal", "flame"))
+    }
+    if let cuisine = recipe.cuisine?.split(separator: ",").first {
+      facts.append((cuisine.trimmingCharacters(in: .whitespaces), "fork.knife"))
+    }
+    return facts
+  }
+}
+
+/// The numbered steps, with a heading where each part of the recipe starts.
+private struct StepsSection: View {
+  let instructions: [RecipeInstruction]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      ForEach(Array(instructions.enumerated()), id: \.element.id) { index, step in
+        if let section = step.section, index == 0 || instructions[index - 1].section != section {
+          Text(section)
+            .font(.headline)
+            .padding(.top, index == 0 ? 0 : 10)
+            .accessibilityAddTraits(.isHeader)
+        }
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+          Text("\(index + 1)")
+            .font(.subheadline.weight(.bold).monospacedDigit())
+            .foregroundStyle(Color.accentForeground)
+            .frame(minWidth: 26, minHeight: 26)
+            .background(.tint, in: .circle)
+            .accessibilityLabel("Step \(index + 1)")
+          Text(step.text)
+        }
+        .detailCard()
+      }
+    }
+  }
+}
+
 // MARK: - Shared by the sections
 
 struct DetailSection<Content: View, Actions: View>: View {
@@ -129,7 +273,7 @@ struct DetailSection<Content: View, Actions: View>: View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
         Text(title)
-          .font(.title3.weight(.semibold))
+          .font(.title3.weight(.bold))
           .accessibilityAddTraits(.isHeader)
         Spacer()
         actions
@@ -143,7 +287,7 @@ extension View {
   func detailCard() -> some View {
     frame(maxWidth: .infinity, alignment: .leading)
       .padding()
-      .card()
+      .background(Color.cardBackground, in: .rect(cornerRadius: 20))
   }
 }
 

@@ -6,6 +6,10 @@ struct IngredientMatch: Equatable, Identifiable, Sendable {
   let recipe: Recipe
   /// How many of the recipe's ingredients the user has.
   let ingredientCount: Int
+  /// How many ingredients the recipe has in all.
+  var totalCount: Int
+  /// The names of the ingredients the user doesn't have, in the recipe's order.
+  var missing: [String]
 
   var id: Recipe.ID { recipe.id }
 
@@ -21,9 +25,14 @@ struct IngredientMatch: Equatable, Identifiable, Sendable {
     func fetch(_ db: Database) throws -> [IngredientMatch] {
       guard !words.isEmpty else { return [] }
       var found: [Recipe.ID: (words: Set<String>, ingredients: Int)] = [:]
-      for ingredient in try RecipeIngredient.fetchAll(db) {
+      var all: [Recipe.ID: (count: Int, missing: [String])] = [:]
+      for ingredient in try RecipeIngredient.order(by: \.position).fetchAll(db) {
+        all[ingredient.recipeId, default: (0, [])].count += 1
         let matching = words.intersection(Self.words(in: ingredient.text))
-        guard !matching.isEmpty else { continue }
+        guard !matching.isEmpty else {
+          all[ingredient.recipeId, default: (0, [])].missing.append(ingredient.text.ingredientName)
+          continue
+        }
         found[ingredient.recipeId, default: ([], 0)].words.formUnion(matching)
         found[ingredient.recipeId, default: ([], 0)].ingredients += 1
       }
@@ -34,7 +43,11 @@ struct IngredientMatch: Equatable, Identifiable, Sendable {
             < (first.words.count, first.ingredients, $1.name)
         }
         .prefix(limit)
-        .map { IngredientMatch(recipe: $0, ingredientCount: found[$0.id]!.ingredients) }
+        .map {
+          IngredientMatch(
+            recipe: $0, ingredientCount: found[$0.id]!.ingredients,
+            totalCount: all[$0.id]?.count ?? 0, missing: all[$0.id]?.missing ?? [])
+        }
     }
 
     /// Words without case, accents or plural endings, so that "Tomatoes" matches "tomato".

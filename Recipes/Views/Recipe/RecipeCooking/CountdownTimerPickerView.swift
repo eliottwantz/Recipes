@@ -63,7 +63,7 @@ struct CountdownTimerPickerView: View {
 
         Button("Start", action: onStart)
           .buttonStyle(.glassProminent)
-          .foregroundStyle(duration.totalSeconds == 0 ? .secondary : Color.accentContrasting)
+          .foregroundStyle(duration.totalSeconds == 0 ? .secondary : Color.accentForeground)
           .disabled(duration.totalSeconds == 0)
       }
       .controlSize(.large)

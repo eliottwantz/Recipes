@@ -7,6 +7,7 @@
 
 import SwiftUI
 
+/// One step at a time, in large type with big buttons, readable from across the counter.
 struct RecipeCookingScreen: View {
   let recipeDetails: RecipeDetails
   let scaleFactor: Double
@@ -14,7 +15,6 @@ struct RecipeCookingScreen: View {
 
   @State private var checkedIngredients: Set<RecipeIngredient.ID> = []
   @State private var showsIngredients = false
-  @State private var ingredientsDetent = PresentationDetent.fraction(0.45)
   @State private var showsTimers = false
   @State private var timerDuration = TimerDuration()
   @State private var faceTracking = FaceTrackingManager()
@@ -33,15 +33,29 @@ struct RecipeCookingScreen: View {
   var body: some View {
     GeometryReader { geometry in
       NavigationStack {
-        Group {
+        VStack(spacing: 0) {
           if instructions.isEmpty {
-            ContentUnavailableView("This recipe has no instructions", systemImage: "list.number")
+            ContentUnavailableView("This recipe has no steps", systemImage: "list.number")
           } else {
-            steps
+            StepProgress(step: step.wrappedValue, count: instructions.count)
+              .padding(.horizontal, 20)
+              .padding(.top, 6)
+            if !TimerManager.shared.timers.isEmpty {
+              TimersStrip(recipeId: recipeDetails.id) {
+                showsIngredients = false
+                showsTimers = true
+              }
+              .padding(.top, 14)
+            }
+            pages
+            StepButtons(step: step, count: instructions.count) {
+              AppRouter.shared.closeCookingScreen()
+            }
           }
         }
         .padding(.bottom, showsIngredients ? geometry.size.height * 0.45 : 0)
         .animation(.easeOut(duration: 0.25), value: showsIngredients)
+        .background(.black)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
             Button(role: .close) { AppRouter.shared.closeCookingScreen() }
@@ -61,23 +75,32 @@ struct RecipeCookingScreen: View {
           ingredients: recipeDetails.ingredients, scaleFactor: scaleFactor,
           checkedIDs: $checkedIngredients
         )
-        .presentationDetents([.fraction(0.45), .large], selection: $ingredientsDetent)
+        .presentationDetents([.fraction(0.45), .large])
         .presentationDragIndicator(.hidden)
         .presentationContentInteraction(.scrolls)
         .presentationBackgroundInteraction(.enabled)
       }
     }
+    .preferredColorScheme(.dark)
     .toastPresenter()
-    .onDisappear { faceTracking.stop() }
+    .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+    .onDisappear {
+      UIApplication.shared.isIdleTimerDisabled = false
+      faceTracking.stop()
+    }
   }
 
   // MARK: - Steps
 
-  private var steps: some View {
+  private var pages: some View {
     TabView(selection: step) {
       ForEach(Array(instructions.enumerated()), id: \.element.id) { index, instruction in
         Tab(value: index) {
-          CookingStepView(number: index + 1, instruction: instruction) { time in
+          CookingStepPage(
+            number: index + 1, count: instructions.count, instruction: instruction,
+            ingredients: recipeDetails.ingredients(usedIn: instruction), scaleFactor: scaleFactor,
+            checkedIDs: $checkedIngredients
+          ) { time in
             timerDuration = TimerDuration(totalSeconds: time.totalSeconds)
             showsIngredients = false
             showsTimers = true
@@ -85,9 +108,22 @@ struct RecipeCookingScreen: View {
         }
       }
     }
-    .tabViewStyle(.page(indexDisplayMode: .automatic))
-    .overlay(alignment: .bottom) {
-      CookingStepButtons(step: step, stepCount: instructions.count)
+    .tabViewStyle(.page(indexDisplayMode: .never))
+    .overlay(alignment: .topTrailing) {
+      if faceTracking.isTracking {
+        HStack(spacing: 6) {
+          Circle().fill(.green).frame(width: 7, height: 7)
+          Text("Hands-free")
+        }
+        .font(.caption.weight(.bold).monospaced())
+        .foregroundStyle(.green)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.green.opacity(0.15), in: .capsule)
+        .padding(.trailing, 20)
+        .padding(.top, 14)
+        .transition(.opacity)
+      }
     }
   }
 
@@ -114,17 +150,18 @@ struct RecipeCookingScreen: View {
 
   private var handsFreeButton: some View {
     Button(
-      "Hands Free",
+      "Hands-free",
       systemImage: faceTracking.isTracking ? "hand.raised.fill" : "hand.raised.slash"
     ) {
-      if faceTracking.isTracking {
-        faceTracking.stop()
-        ToastManager.shared.show(
-          icon: "hand.raised.slash", title: "Hands Free", subtitle: "Disabled")
-      } else {
-        faceTracking.start(onGesture: handle)
-        ToastManager.shared.show(
-          icon: "hand.raised.fill", title: "Hands Free", subtitle: "Enabled", tint: .green)
+      withAnimation {
+        if faceTracking.isTracking {
+          faceTracking.stop()
+        } else {
+          faceTracking.start(onGesture: handle)
+          ToastManager.shared.show(
+            icon: "hand.raised.fill", title: "Hands-free",
+            subtitle: "Wink right for next, left for back", tint: .green)
+        }
       }
     }
   }
@@ -144,70 +181,191 @@ struct RecipeCookingScreen: View {
   }
 }
 
-private struct CookingStepView: View {
-  let number: Int
-  let instruction: RecipeInstruction
-  let onTimeTap: (DetectedTime) -> Void
+/// One segment per step, filled up to the current one.
+private struct StepProgress: View {
+  let step: Int
+  let count: Int
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 20) {
-      HStack {
-        Text("Step \(number)")
-        if let section = instruction.section {
-          Text(verbatim: "· \(section)")
-        }
+    HStack(spacing: 4) {
+      ForEach(0..<count, id: \.self) { index in
+        Capsule()
+          .fill(index < step ? Color.accentColor : index == step ? .white : .white.opacity(0.2))
+          .frame(height: 5)
       }
-      .font(.subheadline.weight(.semibold))
-      .foregroundStyle(.secondary)
-
-      ScrollView {
-        HighlightedTimeText(text: instruction.text, font: .title3.weight(.semibold)) {
-          onTimeTap($0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-      .scrollIndicators(.hidden)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .padding(.horizontal, 30)
-    .padding(.top, 20)
-    .padding(.bottom, 70)
+    .animation(.snappy, value: step)
+    .accessibilityElement()
+    .accessibilityLabel("Step \(step + 1) of \(count)")
   }
 }
 
-private struct CookingStepButtons: View {
-  @Binding var step: Int
-  let stepCount: Int
+/// The running timers, ringing ones first in the accent color.
+private struct TimersStrip: View {
+  let recipeId: Recipe.ID
+  let onTap: () -> Void
 
   var body: some View {
-    HStack {
-      if step > 0 {
-        button("Previous step", systemImage: "arrow.left") { step -= 1 }
+    ScrollView(.horizontal) {
+      HStack(spacing: 8) {
+        ForEach(TimerManager.shared.timers) { timer in
+          Button(action: onTap) {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+              let hasEnded = timer.endDate <= context.date
+              HStack(spacing: 10) {
+                Image(systemName: hasEnded ? "bell.fill" : "timer")
+                  .font(.title3.weight(.semibold))
+                  .symbolEffect(.wiggle, isActive: hasEnded)
+                VStack(alignment: .leading, spacing: 0) {
+                  Text(timer.endDate, style: .timer)
+                    .font(.title2.weight(.bold).monospacedDigit())
+                  Group {
+                    if timer.recipeId != recipeId {
+                      Text(timer.recipeName)
+                    } else if let step = timer.instructionStep {
+                      Text("Step \(step + 1)")
+                    }
+                  }
+                  .font(.caption.weight(.semibold))
+                  .lineLimit(1)
+                  .opacity(0.7)
+                }
+              }
+              .foregroundStyle(hasEnded ? .black : .white)
+              .padding(.horizontal, 14)
+              .padding(.vertical, 8)
+              .background(hasEnded ? Color.accentColor : Color.white.opacity(0.1), in: .rect(cornerRadius: 18))
+            }
+          }
+          .buttonStyle(.plain)
+        }
       }
-      Spacer()
-      if step < stepCount - 1 {
-        button("Next step", systemImage: "arrow.right") { step += 1 }
-      }
+      .padding(.horizontal, 20)
     }
-    .sensoryFeedback(trigger: step) { $1 > $0 ? .increase : .decrease }
-    .padding(.horizontal, 30)
+    .scrollIndicators(.hidden)
+  }
+}
+
+private struct CookingStepPage: View {
+  let number: Int
+  let count: Int
+  let instruction: RecipeInstruction
+  let ingredients: [RecipeIngredient]
+  let scaleFactor: Double
+  @Binding var checkedIDs: Set<RecipeIngredient.ID>
+  let onTimeTap: (DetectedTime) -> Void
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        HStack(spacing: 8) {
+          Text("Step \(number) of \(count)")
+            .foregroundStyle(.tint)
+          if let section = instruction.section {
+            Text(verbatim: "·")
+            Text(section)
+          }
+        }
+        .font(.subheadline.weight(.bold).monospaced())
+        .foregroundStyle(.secondary)
+        .textCase(.uppercase)
+
+        HighlightedTimeText(text: instruction.text, font: .system(.largeTitle, weight: .bold)) {
+          onTimeTap($0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+
+        if !ingredients.isEmpty {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("This step uses")
+              .font(.caption.weight(.bold).monospaced())
+              .textCase(.uppercase)
+              .foregroundStyle(.secondary)
+              .padding(.bottom, 4)
+            ForEach(ingredients) { ingredient in
+              ingredientRow(ingredient)
+            }
+          }
+          .padding(.top, 10)
+        }
+      }
+      .padding(.horizontal, 22)
+      .padding(.top, 22)
+      .padding(.bottom, 20)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .scrollIndicators(.hidden)
   }
 
-  private func button(
-    _ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void
-  ) -> some View {
-    Button {
-      withAnimation { action() }
+  private func ingredientRow(_ ingredient: RecipeIngredient) -> some View {
+    let isChecked = checkedIDs.contains(ingredient.id)
+    return Button {
+      withAnimation(.snappy) { checkedIDs.formSymmetricDifference([ingredient.id]) }
     } label: {
-      Label(title, systemImage: systemImage)
-        .labelStyle(.iconOnly)
-        .font(.title2.bold())
-        .foregroundStyle(Color.accentContrasting)
+      HStack(spacing: 12) {
+        Image(systemName: isChecked ? "checkmark.square.fill" : "square")
+          .font(.title2)
+          .foregroundStyle(isChecked ? Color.accentColor : .secondary)
+          .accessibilityHidden(true)
+        IngredientText(ingredient.text, scaleFactor: scaleFactor)
+          .font(.title3.weight(.semibold))
+          .strikethrough(isChecked)
+          .opacity(isChecked ? 0.45 : 1)
+          .multilineTextAlignment(.leading)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.vertical, 6)
+      .contentShape(.rect)
     }
-    .buttonStyle(.glassProminent)
-    .buttonBorderShape(.circle)
-    .controlSize(.large)
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(isChecked ? .isSelected : [])
+  }
+}
+
+/// A small Back button and a large Next button, easy to hit with a knuckle.
+private struct StepButtons: View {
+  @Binding var step: Int
+  let count: Int
+  let onFinish: () -> Void
+
+  private var isLast: Bool { step >= count - 1 }
+
+  var body: some View {
+    HStack(spacing: 10) {
+      Button {
+        withAnimation { step -= 1 }
+      } label: {
+        Label("Back", systemImage: "arrow.left")
+          .font(.title3.weight(.bold))
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .contentShape(.rect)
+      }
+      .foregroundStyle(.white)
+      .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
+      .frame(width: 116)
+      .disabled(step == 0)
+      .opacity(step == 0 ? 0.4 : 1)
+
+      Button {
+        if isLast { onFinish() } else { withAnimation { step += 1 } }
+      } label: {
+        HStack(spacing: 10) {
+          Text(isLast ? "Done" : "Next step")
+          Image(systemName: isLast ? "checkmark" : "arrow.right")
+        }
+        .font(.title3.weight(.heavy))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(.rect)
+      }
+      .foregroundStyle(.black)
+      .background(.tint, in: .rect(cornerRadius: 24))
+    }
+    .buttonStyle(.plain)
+    .frame(height: 76)
+    .padding(.horizontal, 16)
+    .padding(.top, 8)
+    .padding(.bottom, 6)
+    .sensoryFeedback(trigger: step) { $1 > $0 ? .increase : .decrease }
   }
 }
 

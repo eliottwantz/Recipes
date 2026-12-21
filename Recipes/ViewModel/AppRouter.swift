@@ -13,6 +13,12 @@ import SwiftUINavigation
 final class AppRouter {
   static let shared = AppRouter()
 
+  enum Tab: Hashable {
+    case library, cookWith
+  }
+
+  var tab = Tab.library
+  /// The library's navigation. Links from notifications and timers open recipes there.
   var path: [Route] = []
 
   /// Its own type, because a list treats links to the type of its selection as selecting a row.
@@ -27,17 +33,19 @@ final class AppRouter {
     case cooking(CookingSession)
     case editRecipe(RecipeDetails)
     case addRecipe(RecipeDetails)
-    case ingredientFinder
     case settings
   }
 
   struct CookingSession: Identifiable, Equatable {
     let id: Recipe.ID
     var currentStep: Int
+    /// The amounts chosen on the recipe page.
+    var scaleFactor: Double
 
-    init(recipeId: Recipe.ID, currentStep: Int = 0) {
+    init(recipeId: Recipe.ID, currentStep: Int = 0, scaleFactor: Double = 1) {
       self.id = recipeId
       self.currentStep = currentStep
+      self.scaleFactor = scaleFactor
     }
   }
 
@@ -63,6 +71,7 @@ final class AppRouter {
     }
 
     destination = nil
+    tab = .library
     path = [.recipe(recipeId)]
 
     if let step = cookingStep {
@@ -70,8 +79,9 @@ final class AppRouter {
     }
   }
 
-  func openCookingScreen(for recipeId: Recipe.ID, step: Int = 0) {
-    destination = .cooking(CookingSession(recipeId: recipeId, currentStep: step))
+  func openCookingScreen(for recipeId: Recipe.ID, step: Int = 0, scaleFactor: Double = 1) {
+    destination = .cooking(
+      CookingSession(recipeId: recipeId, currentStep: step, scaleFactor: scaleFactor))
   }
 
   func closeCookingScreen() {

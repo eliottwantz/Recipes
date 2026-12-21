@@ -49,6 +49,7 @@ struct RecipeFormScreen: View {
           ToolbarItem(placement: .primaryAction) {
             Button(saveTitle, action: save)
               .buttonStyle(.glassProminent)
+              .foregroundStyle(canSave ? Color.accentForeground : .secondary)
               .disabled(!canSave)
           }
         }

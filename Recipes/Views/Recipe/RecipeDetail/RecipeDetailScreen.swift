@@ -7,11 +7,11 @@
 
 import SQLiteData
 import SwiftUI
-import SwiftUINavigation
 
 struct RecipeDetailScreen: View {
   @Fetch private var recipeDetails: RecipeDetails?
   @Dependency(\.defaultDatabase) private var database
+  @Environment(\.dismiss) private var dismiss
   @State private var scaleFactor = 1.0
   @State private var confirmsDeletion = false
   @State private var errorMessage: String?
@@ -21,60 +21,45 @@ struct RecipeDetailScreen: View {
   }
 
   var body: some View {
-    @Bindable var appRouter = AppRouter.shared
-
     Group {
       if let recipeDetails {
         RecipeDetailView(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
           .toolbar { toolbar(for: recipeDetails) }
-          .sheet(item: $appRouter.destination.editRecipe) { RecipeEditScreen(recipeDetails: $0) }
-          .fullScreenCover(item: $appRouter.destination.cooking) { $session in
-            RecipeCookingScreen(
-              recipeDetails: recipeDetails,
-              scaleFactor: scaleFactor,
-              currentStep: $session.currentStep
-            )
-          }
-          .alert("Delete recipe", isPresented: $confirmsDeletion) {
-            Button(role: .destructive) { delete(recipeDetails.recipe) }
-            Button(role: .cancel) {}
+          .confirmationDialog(
+            "Delete \(recipeDetails.recipe.name)?", isPresented: $confirmsDeletion,
+            titleVisibility: .visible
+          ) {
+            Button("Delete", role: .destructive) { delete(recipeDetails.recipe) }
           } message: {
-            Text("Select Delete to permanently remove \(recipeDetails.recipe.name).")
+            Text("This can't be undone, and removes it from all your devices.")
           }
       } else if !$recipeDetails.isLoading {
         ContentUnavailableView(
           "Recipe not found",
-          systemImage: "text.book.closed",
+          systemImage: "book.pages",
           description: Text("It may have been deleted on another device.")
         )
       }
     }
+    .toolbarVisibility(.hidden, for: .tabBar)
     .errorAlert("The recipe could not be deleted", message: $errorMessage)
-    .onChange(of: appRouter.destination) { oldValue, newValue in
-      if oldValue != nil && newValue == nil { scaleFactor = 1 }
-    }
   }
 
   @ToolbarContentBuilder
   private func toolbar(for recipeDetails: RecipeDetails) -> some ToolbarContent {
-    ToolbarItemGroup(placement: .primaryAction) {
-      if !recipeDetails.instructions.isEmpty {
-        Button("Start cooking", systemImage: "play.circle") {
-          AppRouter.shared.openCookingScreen(for: recipeDetails.id)
-        }
-      }
+    ToolbarItem(placement: .primaryAction) {
       Menu("More", systemImage: "ellipsis") {
-        Button("Edit Recipe", systemImage: "pencil") {
+        Button("Edit", systemImage: "pencil") {
           AppRouter.shared.destination = .editRecipe(recipeDetails)
         }
         ShareLink(
           item: RecipeExport(contents: .recipe(recipeDetails.recipe)),
           preview: SharePreview(recipeDetails.recipe.name)
         ) {
-          Label("Export recipe", systemImage: "square.and.arrow.up")
+          Label("Export", systemImage: "square.and.arrow.up")
         }
         Section {
-          Button("Delete recipe", systemImage: "trash", role: .destructive) {
+          Button("Delete", systemImage: "trash", role: .destructive) {
             confirmsDeletion = true
           }
         }
@@ -85,8 +70,8 @@ struct RecipeDetailScreen: View {
   private func delete(_ recipe: Recipe) {
     Task {
       do {
-        AppRouter.shared.popToRoot()
-        try await database.write { try Recipe.delete(recipe).execute($0) }
+        dismiss()
+        try await database.write { try Recipe.delete([recipe.id], in: $0) }
       } catch {
         errorMessage = error.localizedDescription
       }

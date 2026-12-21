@@ -16,7 +16,7 @@ private struct CardModifier: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .darkSecondaryLightPrimaryBackgroundColor()
+      .background(Color.cardBackground)
       .clipShape(.rect(cornerRadius: cornerRadius))
       .glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
   }

@@ -71,8 +71,79 @@
           sodiumContent: 640)
       ))
 
+    static let shakshuka = RecipeDetails(
+      SchemaRecipe(
+        id: UUID(uuidString: "00000000-0000-4000-8000-000000000003"),
+        name: "Weeknight Shakshuka",
+        description: "Eggs gently poached in a spiced tomato and pepper sauce.",
+        category: "Breakfast",
+        cuisine: "Middle Eastern",
+        keywords: "vegetarian, one-pan",
+        servings: 2,
+        prepMinutes: 10,
+        cookMinutes: 15,
+        ingredients: [
+          "2 tbsp olive oil",
+          "1 onion, diced",
+          "1 red bell pepper, diced",
+          "2 cloves garlic, minced",
+          "1 tsp ground cumin",
+          "1 tsp smoked paprika",
+          "1 can crushed tomatoes",
+          "4 eggs",
+          "1/4 cup crumbled feta",
+          "Fresh parsley, chopped",
+        ],
+        steps: [
+          .init(text: "Soften onion and pepper in olive oil for 5 minutes."),
+          .init(text: "Stir in garlic, cumin, and paprika, and cook for 1 minute."),
+          .init(text: "Add tomatoes and simmer for 5 minutes, until slightly thickened."),
+          .init(text: "Make 4 wells, crack in the eggs, cover, and cook for 6 minutes."),
+          .init(text: "Top with feta and parsley, and serve with bread."),
+        ]
+      ))
+
+    static let curry = RecipeDetails(
+      SchemaRecipe(
+        id: UUID(uuidString: "00000000-0000-4000-8000-000000000004"),
+        name: "Thai Green Curry",
+        description: "A fragrant coconut curry with chicken and crisp vegetables.",
+        category: "Main course",
+        cuisine: "Thai",
+        keywords: "spicy, coconut",
+        servings: 4,
+        prepMinutes: 15,
+        cookMinutes: 25,
+        ingredients: [
+          "1 tbsp vegetable oil",
+          "3 tbsp green curry paste",
+          "1 can coconut milk",
+          "1 lb chicken thighs, sliced",
+          "1 red bell pepper, sliced",
+          "1 cup green beans, trimmed",
+          "1 tbsp fish sauce",
+          "1 tsp brown sugar",
+          "1 handful Thai basil",
+          "Jasmine rice, to serve",
+        ],
+        steps: [
+          .init(section: "Curry", text: "Fry curry paste in oil for 1 minute, until fragrant."),
+          .init(section: "Curry", text: "Stir in coconut milk and bring to a gentle simmer."),
+          .init(section: "Curry", text: "Add chicken and simmer for 10 minutes."),
+          .init(
+            section: "Curry",
+            text: "Add pepper and green beans, and cook for 5 more minutes."),
+          .init(
+            section: "To serve",
+            text: "Season with fish sauce and sugar, stir in basil, and serve over rice."),
+        ],
+        nutrition: Nutrition(
+          calories: 540, fatContent: 32, carbohydrateContent: 38, proteinContent: 30,
+          sodiumContent: 820)
+      ))
+
     static func insert(in db: Database) throws {
-      for recipe in [bruschetta, risotto] { try recipe.save(in: db) }
+      for recipe in [bruschetta, risotto, shakshuka, curry] { try recipe.save(in: db) }
     }
   }
 #endif

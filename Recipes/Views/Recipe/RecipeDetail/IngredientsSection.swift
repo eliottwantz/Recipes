@@ -1,53 +1,44 @@
 import SwiftUI
 
-/// The ingredient list, which can be scaled and copied.
+/// The ingredient list, with a stepper to change the servings and a button to copy it.
 struct IngredientsSection: View {
   let recipeDetails: RecipeDetails
   @Binding var scaleFactor: Double
 
-  @State private var showsScalingControl = false
   @State private var copies = 0
 
   var body: some View {
-    DetailSection("Ingredients") {
-      if showsScalingControl {
-        ScalingControl(servings: recipeDetails.recipe.servings, scaleFactor: $scaleFactor)
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        ServingsStepper(servings: recipeDetails.recipe.servings, scaleFactor: $scaleFactor)
+        Spacer()
+        if scaleFactor != 1 {
+          Button("Reset") { withAnimation(.snappy) { scaleFactor = 1 } }
+            .font(.subheadline.weight(.semibold))
+            .transition(.opacity)
+        }
+        Button("Copy ingredients", systemImage: "doc.on.doc", action: copy)
+          .labelStyle(.iconOnly)
+          .font(.body.weight(.semibold))
+          .frame(width: 40, height: 40)
+          .glassEffect(.regular.interactive(), in: .circle)
+          .sensoryFeedback(.success, trigger: copies)
       }
-      VStack(alignment: .leading, spacing: 12) {
+
+      VStack(alignment: .leading, spacing: 0) {
         ForEach(recipeDetails.ingredients) { ingredient in
-          if ingredient.id != recipeDetails.ingredients.first?.id { Divider() }
+          if ingredient.id != recipeDetails.ingredients.first?.id {
+            Divider()
+          }
           IngredientText(ingredient.text, scaleFactor: scaleFactor)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
       }
-      .detailCard()
-    } actions: {
-      HStack(spacing: 12) {
-        Button {
-          withAnimation(.snappy) { showsScalingControl.toggle() }
-        } label: {
-          scaleLabel
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 20)
-            .padding(.vertical, 4)
-        }
-        .glassEffect(.regular.interactive().tint(.accent.opacity(0.22)), in: .capsule)
-
-        Button(action: copy) {
-          Label("Copy", systemImage: "doc.on.doc")
-            .labelStyle(.iconOnly)
-            .font(.subheadline.weight(.semibold))
-            .padding(6)
-        }
-        .glassEffect(.regular.interactive().tint(.accent.opacity(0.22)), in: .circle)
-        .sensoryFeedback(.success, trigger: copies)
-      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 4)
+      .background(Color.cardBackground, in: .rect(cornerRadius: 20))
     }
-  }
-
-  private var scaleLabel: Text {
-    scaleFactor == 1
-      ? Text("Scale")
-      : Text("Scale: x \(scaleFactor.formatted(.number.precision(.fractionLength(0...2))))")
   }
 
   private func copy() {
@@ -57,95 +48,68 @@ struct IngredientsSection: View {
       .map { $0.text.parseIngredient().scaled(by: scaleFactor) }
       .joined(separator: "\n")
     ToastManager.shared.show(
-      icon: "doc.on.doc", title: "Clipboard", subtitle: "\(ingredients.count) ingredients")
+      icon: "doc.on.doc", title: "Copied",
+      subtitle: "^[\(ingredients.count) ingredient](inflect: true)")
     copies += 1
   }
 }
 
-private struct ScalingControl: View {
-  private enum Mode: String {
-    case amount, serving
-  }
-
-  /// 0 when unknown, which leaves only the multiplier.
+/// Changes the servings when the recipe has them, and the amounts by halves otherwise.
+private struct ServingsStepper: View {
+  /// 0 when unknown.
   let servings: Int
   @Binding var scaleFactor: Double
-  @State private var mode = Mode.amount
 
-  private static let limits = 0.1...100.0
+  private var scaledServings: Int { max(1, Int((Double(servings) * scaleFactor).rounded())) }
+
+  private var value: Text {
+    servings > 0
+      ? Text("^[\(scaledServings) serving](inflect: true)")
+      : Text("× \(scaleFactor.formatted(.number.precision(.fractionLength(0...1))))")
+  }
+
+  private var canDecrease: Bool { servings > 0 ? scaledServings > 1 : scaleFactor > 0.5 }
 
   var body: some View {
-    VStack(spacing: 16) {
+    HStack(spacing: 4) {
+      button("Fewer", systemImage: "minus", by: -1).disabled(!canDecrease)
+      value
+        .font(.headline.monospacedDigit())
+        .contentTransition(.numericText(value: scaleFactor))
+        .frame(minWidth: servings > 0 ? 104 : 56)
+      button("More", systemImage: "plus", by: 1).disabled(scaleFactor >= 20)
+    }
+    .padding(4)
+    .background(Color.cardBackground, in: .capsule)
+    .sensoryFeedback(.selection, trigger: scaleFactor)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(servings > 0 ? "Servings" : "Amounts")
+    .accessibilityValue(value)
+    .accessibilityAdjustableAction { direction in
+      switch direction {
+      case .increment: change(by: 1)
+      case .decrement: if canDecrease { change(by: -1) }
+      @unknown default: break
+      }
+    }
+  }
+
+  private func button(_ title: LocalizedStringKey, systemImage: String, by step: Int) -> some View {
+    Button(title, systemImage: systemImage) { change(by: step) }
+      .labelStyle(.iconOnly)
+      .font(.subheadline.weight(.bold))
+      .frame(width: 34, height: 34)
+      .background(Color.secondary.opacity(0.15), in: .circle)
+      .buttonStyle(.plain)
+  }
+
+  private func change(by step: Int) {
+    withAnimation(.snappy) {
       if servings > 0 {
-        Picker("Scale Mode", selection: $mode) {
-          Text("ScalingMode.amount").tag(Mode.amount)
-          Text("ScalingMode.serving").tag(Mode.serving)
-        }
-        .pickerStyle(.segmented)
-      }
-
-      HStack(spacing: 16) {
-        if mode == .serving {
-          control(
-            value: scaledServings, range: 1...Double(max(30, servings * 2)), step: 1,
-            systemImage: "person.2.fill", keyboard: .numberPad)
-        } else {
-          control(
-            value: multiplier, range: 0.5...10, step: 0.5, systemImage: "xmark",
-            keyboard: .decimalPad)
-        }
-
-        if scaleFactor != 1 {
-          Button("Reset scale", systemImage: "xmark.circle.fill") {
-            withAnimation { scaleFactor = 1 }
-          }
-          .labelStyle(.iconOnly)
-          .foregroundStyle(.secondary)
-          .transition(.opacity)
-        }
+        scaleFactor = Double(max(1, scaledServings + step)) / Double(servings)
+      } else {
+        scaleFactor = max(0.5, scaleFactor + 0.5 * Double(step))
       }
     }
-    .padding()
-    .card()
-  }
-
-  private var multiplier: Binding<Double> {
-    Binding {
-      scaleFactor
-    } set: {
-      scaleFactor = min(max($0, Self.limits.lowerBound), Self.limits.upperBound)
-    }
-  }
-
-  private var scaledServings: Binding<Double> {
-    Binding {
-      (Double(servings) * scaleFactor).rounded()
-    } set: {
-      multiplier.wrappedValue = max($0.rounded(), 1) / Double(servings)
-    }
-  }
-
-  @ViewBuilder
-  private func control(
-    value: Binding<Double>, range: ClosedRange<Double>, step: Double, systemImage: String,
-    keyboard: UIKeyboardType
-  ) -> some View {
-    Slider(value: value, in: range, step: step) { Text("Scale amount") }
-      .tint(.accent)
-
-    HStack(spacing: 8) {
-      Image(systemName: systemImage)
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .accessibilityHidden(true)
-      TextField("Scale amount", value: value, format: .number.precision(.fractionLength(0...2)))
-        .keyboardType(keyboard)
-        .font(.title3.weight(.semibold))
-        .foregroundStyle(.accent)
-        .frame(width: 50)
-    }
-    .padding(.horizontal, 12)
-    .padding(.vertical, 8)
-    .background(.secondary.opacity(0.2), in: .rect(cornerRadius: 12))
   }
 }

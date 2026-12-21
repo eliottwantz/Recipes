@@ -15,7 +15,20 @@ struct PhotosSection: View {
 
   var body: some View {
     DetailSection("Photos") {
-      if !recipeDetails.photos.isEmpty {
+      if recipeDetails.photos.isEmpty {
+        addMenu {
+          Label("Add photos", systemImage: "camera")
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 22)
+            .foregroundStyle(.tint)
+            .background {
+              RoundedRectangle(cornerRadius: 20)
+                .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                .foregroundStyle(.secondary.opacity(0.5))
+            }
+        }
+      } else {
         ScrollView(.horizontal) {
           HStack(spacing: 12) {
             ForEach(recipeDetails.photos) { photo in
@@ -32,17 +45,18 @@ struct PhotosSection: View {
           }
         }
         .scrollIndicators(.hidden)
+        .scrollClipDisabled()
       }
     } actions: {
-      Menu("Add Photos", systemImage: "plus.circle.fill") {
-        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-          Button("Take Photo", systemImage: "camera") { showsCamera = true }
+      if !recipeDetails.photos.isEmpty {
+        addMenu {
+          Label("Add photos", systemImage: "plus")
+            .labelStyle(.iconOnly)
+            .font(.body.weight(.semibold))
+            .frame(width: 36, height: 36)
+            .glassEffect(.regular.interactive(), in: .circle)
         }
-        Button("Choose from library", systemImage: "photo.on.rectangle") { showsPicker = true }
       }
-      .labelStyle(.iconOnly)
-      .font(.title2)
-      .foregroundStyle(.accent)
     }
     .fullScreenCover(item: $openedPhoto) { photo in
       ImageCarouselView(photos: recipeDetails.photos, selectedPhotoID: photo.id)
@@ -64,6 +78,18 @@ struct PhotosSection: View {
       Task { await save { await RecipePhoto.load(from: items, recipeId: $0) } }
     }
     .errorAlert("The photo could not be saved", message: $errorMessage)
+  }
+
+  private func addMenu<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+    Menu {
+      if UIImagePickerController.isSourceTypeAvailable(.camera) {
+        Button("Take Photo", systemImage: "camera") { showsCamera = true }
+      }
+      Button("Choose from library", systemImage: "photo.on.rectangle") { showsPicker = true }
+    } label: {
+      label()
+    }
+    .buttonStyle(.plain)
   }
 
   @concurrent

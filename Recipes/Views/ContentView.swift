@@ -5,12 +5,52 @@
 //  Created by Eliott on 2025-10-08.
 //
 
+import SQLiteData
 import SwiftUI
+import SwiftUINavigation
 
 struct ContentView: View {
   var body: some View {
-    RecipeListScreen()
-      .toastPresenter()
+    @Bindable var appRouter = AppRouter.shared
+
+    TabView(selection: $appRouter.tab) {
+      Tab("Library", systemImage: "book.pages", value: .library) {
+        LibraryScreen()
+      }
+      Tab("Cook with…", systemImage: "basket", value: .cookWith) {
+        IngredientFinderScreen()
+      }
+    }
+    .tabBarMinimizeBehavior(.onScrollDown)
+    // Presented here only, so that recipes open in several tabs don't present them twice.
+    .sheet(item: $appRouter.destination.addRecipe) { AddRecipeScreen(recipeDetails: $0) }
+    .sheet(item: $appRouter.destination.editRecipe) { RecipeEditScreen(recipeDetails: $0) }
+    .sheet(isPresented: $appRouter.destination.settings) { SettingsScreen() }
+    .fullScreenCover(item: $appRouter.destination.cooking) { $session in
+      CookingContainer(session: $session)
+    }
+    .toastPresenter()
+  }
+}
+
+/// Loads the recipe being cooked, and follows its changes from other devices.
+private struct CookingContainer: View {
+  @Binding var session: AppRouter.CookingSession
+  @Fetch private var recipeDetails: RecipeDetails?
+
+  init(session: Binding<AppRouter.CookingSession>) {
+    _session = session
+    _recipeDetails = Fetch(wrappedValue: nil, RecipeDetails.Request(id: session.wrappedValue.id))
+  }
+
+  var body: some View {
+    if let recipeDetails {
+      RecipeCookingScreen(
+        recipeDetails: recipeDetails, scaleFactor: session.scaleFactor,
+        currentStep: $session.currentStep)
+    } else {
+      Color.black.ignoresSafeArea()
+    }
   }
 }
 

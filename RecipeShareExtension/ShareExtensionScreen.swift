@@ -66,6 +66,7 @@ struct ShareExtensionScreen: View {
               context.completeRequest(returningItems: nil)
             }
             .buttonStyle(.glassProminent)
+            .foregroundStyle(Color.accentForeground)
           }
           .toolbar {
             ToolbarItem(placement: .cancellationAction) {
