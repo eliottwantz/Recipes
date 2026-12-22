@@ -7,6 +7,8 @@ struct IngredientsSection: View {
 
   @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
   @State private var copies = 0
+  /// The ingredient being used to scale the recipe.
+  @State private var scaledIngredient: RecipeIngredient?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -31,14 +33,36 @@ struct IngredientsSection: View {
           if ingredient.id != recipeDetails.ingredients.first?.id {
             Divider()
           }
-          IngredientText(ingredient.text, scaleFactor: scaleFactor)
-            .padding(.vertical, 11)
-            .frame(maxWidth: .infinity, alignment: .leading)
+          row(ingredient)
         }
       }
       .padding(.horizontal, 16)
       .padding(.vertical, 4)
       .background(Color.cardBackground, in: .rect(cornerRadius: 20))
+
+      Text("Tap an ingredient to scale the recipe to how much you have.")
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 16)
+    }
+    .sheet(item: $scaledIngredient) { ingredient in
+      ScaleToIngredientSheet(
+        ingredient: ingredient.text, servings: recipeDetails.recipe.servings,
+        scaleFactor: $scaleFactor)
+    }
+  }
+
+  @ViewBuilder private func row(_ ingredient: RecipeIngredient) -> some View {
+    let text = IngredientText(ingredient.text, scaleFactor: scaleFactor)
+      .padding(.vertical, 11)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(.rect)
+    if ScalableAmount(ingredient.text, metric: showsMetric) != nil {
+      Button { scaledIngredient = ingredient } label: { text.multilineTextAlignment(.leading) }
+        .buttonStyle(.plain)
+        .accessibilityHint("Scales the recipe to how much you have")
+    } else {
+      text
     }
   }
 

@@ -19,6 +19,9 @@ struct MetricAmount {
   let original: String
   /// Everything after the amount, usually with a space first.
   let rest: String
+  /// In grams or milliliters before rounding, two for a range.
+  let values: [Double]
+  let isLiquid: Bool
 }
 
 extension String {
@@ -55,7 +58,8 @@ extension String {
     {
       let values = stated.amounts.map { $0.value * unit.size * scale }
       let text = format(values, connector: stated.connector, isLiquid: unit.isVolume, isExact: true)
-      return MetricAmount(text: text, original: original, rest: afterStated)
+      return MetricAmount(
+        text: text, original: original, rest: afterStated, values: values, isLiquid: unit.isVolume)
     }
 
     let food = FoodMeasure(foodAfterAmount: rest)
@@ -72,7 +76,8 @@ extension String {
     let text = format(
       totals, connector: first.connector, isLiquid: isLiquid == true,
       isExact: parts.allSatisfy { !$0.unit.isVolume } && isLiquid == false)
-    return MetricAmount(text: text, original: original, rest: rest)
+    return MetricAmount(
+      text: text, original: original, rest: rest, values: totals, isLiquid: isLiquid == true)
   }
 
   /// Converts the amounts anywhere in a text, such as a step.
@@ -155,6 +160,81 @@ extension String {
     }
     let isSingle = Set(numbers).count == 1
     return (isSingle ? numbers[0] : numbers.joined(separator: connector)) + "\u{A0}" + unit
+  }
+}
+
+/// An ingredient's amount in units it can be compared in, to work out how much of the recipe an
+/// available amount makes.
+struct ScalableAmount: Equatable {
+  struct Unit: Hashable {
+    /// Empty for things that are counted, such as eggs.
+    let name: String
+    /// In grams or milliliters, or 1 for the recipe's own unit when it can't be converted.
+    let size: Double
+  }
+
+  /// In the same measure as the units' sizes. The middle of a range.
+  let value: Double
+  let units: [Unit]
+  /// The one the app shows the ingredient in.
+  let shownUnit: Unit
+
+  /// - Returns: What to multiply the recipe by to use exactly this much of the ingredient.
+  func scale(toUse amount: Double, _ unit: Unit) -> Double? {
+    let scale = amount * unit.size / value
+    return scale.isFinite && (0.01...100).contains(scale) ? scale : nil
+  }
+
+  init?(_ ingredient: String, metric: Bool) {
+    func middle(_ values: [Double]) -> Double { values.reduce(0, +) / Double(values.count) }
+    let parsed = ingredient.parseIngredient()
+    guard !parsed.amounts.isEmpty else { return nil }
+    let written = middle(parsed.amounts.map(\.value))
+    guard written > 0 else { return nil }
+
+    let isVolume: Bool
+    if let amount = ingredient.metricAmount() {
+      (value, isVolume) = (middle(amount.values), amount.isLiquid)
+    } else if let unit = parsed.unit.flatMap(KitchenUnit.init), unit.isMetric {
+      (value, isVolume) = (written * unit.size, unit.isVolume)
+    } else {
+      value = written
+      shownUnit = Unit(name: parsed.unit ?? "", size: 1)
+      units = [shownUnit]
+      return
+    }
+
+    let metricUnits =
+      isVolume
+      ? [Unit(name: "ml", size: 1), Unit(name: "L", size: 1000)]
+      : [Unit(name: "g", size: 1), Unit(name: "kg", size: 1000)]
+    let otherUnits =
+      isVolume
+      ? [Unit(name: "fl oz", size: 29.57)]
+      : [Unit(name: "oz", size: 28.35), Unit(name: "lb", size: 453.6)]
+    let shownMetricUnit = metricUnits[value >= 999.5 ? 1 : 0]
+
+    if let unit = parsed.unit, KitchenUnit(unit)?.isMetric == false {
+      // For "1 cup plus 2 tbsp", a cup is still a cup.
+      let own = Unit(name: unit, size: ingredient.sizeOfFirstUnit ?? value / written)
+      shownUnit = metric ? shownMetricUnit : own
+      units = metricUnits + otherUnits.filter { $0.name != unit.lowercased() } + [own]
+    } else {
+      shownUnit = shownMetricUnit
+      units = metricUnits + otherUnits
+    }
+  }
+}
+
+extension String {
+  /// How much one of the first unit is, when several make up the amount.
+  fileprivate var sizeOfFirstUnit: Double? {
+    guard let amount = metricAmount(), amount.original.contains(" + ") else { return nil }
+    let first = parseIngredient()
+    guard let range = first.quantityUnitRange, first.amounts.count == 1,
+      let alone = (self[range] + amount.rest).metricAmount()
+    else { return nil }
+    return alone.values[0] / first.amounts[0].value
   }
 }
 
