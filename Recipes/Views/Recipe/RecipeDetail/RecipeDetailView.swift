@@ -16,6 +16,8 @@ struct RecipeDetailView: View {
     case ingredients, steps
   }
 
+  @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
+    TemperatureScale.isFahrenheitFirstByDefault
   @State private var part = Part.ingredients
   @State private var showsTitle = false
 
@@ -82,7 +84,7 @@ struct RecipeDetailView: View {
       }
 
       if let notes = recipe.notes {
-        DetailSection("Notes") { Text(notes).detailCard() }
+        DetailSection("Notes") { Text(notes.showingBothTemperatures(fahrenheitFirst: fahrenheitFirst)).detailCard() }
       }
       PhotosSection(recipeDetails: recipeDetails)
       if let nutrition = recipe.nutrition, !nutrition.isEmpty {
@@ -230,6 +232,9 @@ private struct RecipeHero: View {
 private struct StepsSection: View {
   let instructions: [RecipeInstruction]
 
+  @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
+    TemperatureScale.isFahrenheitFirstByDefault
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       ForEach(Array(instructions.enumerated()), id: \.element.id) { index, step in
@@ -246,7 +251,7 @@ private struct StepsSection: View {
             .frame(minWidth: 26, minHeight: 26)
             .background(.tint, in: .circle)
             .accessibilityLabel("Step \(index + 1)")
-          Text(step.text)
+          Text(step.text.showingBothTemperatures(fahrenheitFirst: fahrenheitFirst))
         }
         .detailCard()
       }

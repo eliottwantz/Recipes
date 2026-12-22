@@ -16,6 +16,8 @@ struct SettingsScreen: View {
 
   private let account = AccountManager.shared
 
+  @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
+    TemperatureScale.isFahrenheitFirstByDefault
   @State private var isMuseSetUp = MuseLink.chatID != nil
   @State private var confirmsAccountDeletion = false
   @State private var isWorking = false
@@ -33,6 +35,7 @@ struct SettingsScreen: View {
         } else {
           signInSection
         }
+        temperatureSection
         librarySection
         #if DEBUG
           Section {
@@ -88,6 +91,16 @@ struct SettingsScreen: View {
       Text("Import with Muse")
     } footer: {
       Text("Muse extracts recipes from videos and websites, and adds them to your library.")
+    }
+  }
+
+  private var temperatureSection: some View {
+    Section {
+      Toggle("Show Fahrenheit First", isOn: $fahrenheitFirst)
+    } header: {
+      Text("Temperatures")
+    } footer: {
+      Text("Recipes show both: \("180°C".showingBothTemperatures(fahrenheitFirst: fahrenheitFirst))")
     }
   }
 

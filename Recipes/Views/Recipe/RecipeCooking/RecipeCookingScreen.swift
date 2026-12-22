@@ -247,6 +247,9 @@ private struct CookingStepPage: View {
   @Binding var checkedIDs: Set<RecipeIngredient.ID>
   let onTimeTap: (DetectedTime) -> Void
 
+  @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
+    TemperatureScale.isFahrenheitFirstByDefault
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
@@ -262,7 +265,10 @@ private struct CookingStepPage: View {
         .foregroundStyle(.secondary)
         .textCase(.uppercase)
 
-        HighlightedTimeText(text: instruction.text, font: .system(.largeTitle, weight: .bold)) {
+        HighlightedTimeText(
+          text: instruction.text.showingBothTemperatures(fahrenheitFirst: fahrenheitFirst),
+          font: .system(.largeTitle, weight: .bold)
+        ) {
           onTimeTap($0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -1743,6 +1743,16 @@
         }
       }
     },
+    "Recipes show both: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les recettes affichent les deux : %@"
+          }
+        }
+      }
+    },
     "Recipes, ingredients, cuisines" : {
       "localizations" : {
         "fr" : {
@@ -2008,6 +2018,16 @@
         }
       }
     },
+    "Show Fahrenheit First" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les Fahrenheit en premier"
+          }
+        }
+      }
+    },
     "Shows what you can do with the timer" : {
       "localizations" : {
         "fr" : {
@@ -2220,6 +2240,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prendre une photo"
+          }
+        }
+      }
+    },
+    "Temperatures" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Températures"
           }
         }
       }
