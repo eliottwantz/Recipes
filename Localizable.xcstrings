@@ -1713,16 +1713,6 @@
         }
       }
     },
-    "Listening" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À l’écoute"
-          }
-        }
-      }
-    },
     "Listening… tap to stop" : {
       "localizations" : {
         "fr" : {
@@ -3701,16 +3691,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Commande vocale"
-          }
-        }
-      }
-    },
-    "Voice control could not be started" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La commande vocale n’a pas pu démarrer"
           }
         }
       }

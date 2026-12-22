@@ -17,6 +17,10 @@ struct RecipeCookingScreen: View {
   @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
     TemperatureScale.isFahrenheitFirstByDefault
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @State private var showsHandsFreeOptions = false
+  /// Why voice control didn't start.
+  @State private var voiceError: String?
   @State private var checkedIngredients: Set<RecipeIngredient.ID> = []
   @State private var showsIngredients = false
   @State private var showsTimers = false
@@ -183,21 +187,61 @@ struct RecipeCookingScreen: View {
   /// is on.
   private var handsFreeMenu: some View {
     let isOn = faceTracking.isTracking || voice.isListening || voice.readsSteps
-    return Menu {
-      Toggle("Read Steps Aloud", systemImage: "speaker.wave.2", isOn: readsSteps)
-      Toggle("Voice Control", systemImage: "mic", isOn: usesVoiceControl)
-      if FaceTrackingManager.isSupported {
-        Toggle("Face Gestures", systemImage: "face.smiling", isOn: usesGestures)
-      }
+    return Button {
+      showsHandsFreeOptions = true
     } label: {
       Label("Hands-free", systemImage: isOn ? "hand.raised.fill" : "hand.raised")
         .symbolEffect(.pulse, isActive: faceTracking.isTracking || voice.isListening)
         .foregroundStyle(isOn ? Color.green : .primary)
     }
     .tint(isOn ? .green : nil)
+    // Not a menu: it would close as soon as the button's icon changes, after a single option.
+    .popover(isPresented: $showsHandsFreeOptions) {
+      VStack(alignment: .leading, spacing: 20) {
+        handsFreeToggle("Read Steps Aloud", systemImage: "speaker.wave.2", isOn: readsSteps)
+        handsFreeToggle(
+          "Voice Control", systemImage: "mic", isOn: usesVoiceControl,
+          note: voiceNote, isError: voiceError != nil)
+        if FaceTrackingManager.isSupported {
+          handsFreeToggle(
+            "Face Gestures", systemImage: "face.smiling", isOn: usesGestures,
+            note: faceTracking.isTracking
+              ? Text("Wink to change step, raise your eyebrows for its timer") : nil)
+        }
+      }
+      .tint(.green)
+      .padding(24)
+      // Fixed, because the popover measures its height before the words wrap.
+      .frame(width: dynamicTypeSize.isAccessibilitySize ? 340 : 300)
+      .presentationCompactAdaptation(.popover)
+      .preferredColorScheme(.dark)
+    }
     .accessibilityLabel("Hands-free")
     .accessibilityValue(isOn ? Text("On") : Text("Off"))
     .sensoryFeedback(.selection, trigger: isOn)
+  }
+
+  private func handsFreeToggle(
+    _ title: LocalizedStringKey, systemImage: String, isOn: Binding<Bool>, note: Text? = nil,
+    isError: Bool = false
+  ) -> some View {
+    Toggle(isOn: isOn) {
+      HStack(spacing: 12) {
+        // The words need the room at large text sizes.
+        if !dynamicTypeSize.isAccessibilitySize {
+          Image(systemName: systemImage)
+            .frame(width: 28)
+            .accessibilityHidden(true)
+        }
+        VStack(alignment: .leading, spacing: 4) {
+          Text(title)
+          note?
+            .font(.footnote)
+            .foregroundStyle(isError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+      }
+    }
   }
 
   private var readsSteps: Binding<Bool> {
@@ -215,20 +259,22 @@ struct RecipeCookingScreen: View {
     } set: { isOn in
       Task {
         guard isOn else { return await voice.stopListening() }
+        voiceError = nil
         do {
           let hints = recipeDetails.ingredients.map(\.text.ingredientName)
           try await voice.startListening(hints: hints, onCommand: handle)
-          ToastManager.shared.show(
-            icon: "mic.fill", title: "Listening",
-            subtitle: "Say “next”, “back”, “repeat”, “start the timer” or “how much butter?”",
-            tint: .green, duration: 5)
         } catch {
-          ToastManager.shared.show(
-            icon: "exclamationmark.triangle.fill", title: "Voice control could not be started",
-            subtitle: LocalizedStringKey(error.localizedDescription), tint: .red, duration: 4)
+          voiceError = error.localizedDescription
         }
       }
     }
+  }
+
+  /// What to say once it listens, or what went wrong.
+  private var voiceNote: Text? {
+    if let voiceError { return Text(verbatim: voiceError) }
+    guard voice.isListening else { return nil }
+    return Text("Say “next”, “back”, “repeat”, “start the timer” or “how much butter?”")
   }
 
   /// Winking to change steps, opening the mouth to show the ingredients, and raising the eyebrows
@@ -240,9 +286,6 @@ struct RecipeCookingScreen: View {
       withAnimation(.snappy) {
         guard isOn else { return faceTracking.stop() }
         faceTracking.start(onGesture: handle)
-        ToastManager.shared.show(
-          icon: "hand.raised.fill", title: "Hands-free",
-          subtitle: "Wink to change step, raise your eyebrows for its timer", tint: .green)
       }
     }
   }
