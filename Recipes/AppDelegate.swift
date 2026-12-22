@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
   ) async {
     let userInfo = response.notification.request.content.userInfo
+    if userInfo["mealPlan"] != nil { return AppRouter.shared.openMeal() }
     guard let id = (userInfo["inboxId"] as? String).flatMap(UUID.init(uuidString:)) else { return }
     await RecipeInbox.shared.openRecipe(inboxID: id)
   }

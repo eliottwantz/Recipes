@@ -15,6 +15,8 @@ struct LibraryScreen: View {
   @State private var filter = LibraryFilter.all
 
   @State private var isSelecting = false
+  /// Whether the recipes are being selected to cook them together.
+  @State private var isChoosingMeal = false
   @State private var selection = Set<Recipe.ID>()
   @State private var recipesToDelete: [Recipe.ID] = []
   @State private var showsLinkPrompt = false
@@ -45,6 +47,9 @@ struct LibraryScreen: View {
           if !timerManager.timers.isEmpty, !isSelecting, query.isEmpty {
             CookingNowSection(timers: timerManager.timers)
           }
+          if let plan = MealPlanner.shared.plan, !isSelecting, query.isEmpty {
+            MealCard(plan: plan)
+          }
           if recipes.count > 3 {
             FilterChips(recipes: recipes, filter: $filter)
           }
@@ -54,7 +59,7 @@ struct LibraryScreen: View {
       }
       .background(Color.screenBackground)
       .overlay { emptyState }
-      .navigationTitle("Recipes")
+      .navigationTitle(isSelecting && isChoosingMeal ? "Choose dishes" : "Recipes")
       .toolbarTitleDisplayMode(.inlineLarge)
       .searchable(
         text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
@@ -73,6 +78,7 @@ struct LibraryScreen: View {
       .navigationDestination(for: AppRouter.Route.self) { route in
         switch route {
         case .recipe(let id): RecipeDetailScreen(recipeId: id)
+        case .meal: MealPlanScreen()
         }
       }
       .toolbar { toolbar }
@@ -152,7 +158,17 @@ struct LibraryScreen: View {
   // MARK: - Toolbar
 
   @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-    if isSelecting {
+    if isSelecting, isChoosingMeal {
+      ToolbarItemGroup(placement: .primaryAction) {
+        Button("Cancel", systemImage: "xmark") {
+          withAnimation { isSelecting = false }
+        }
+        Button("Cook several dishes", systemImage: "checkmark", action: cookTogether)
+          .buttonStyle(.glassProminent)
+          .foregroundStyle(Color.accentForeground)
+          .disabled(selection.count < 2)
+      }
+    } else if isSelecting {
       ToolbarItemGroup(placement: .primaryAction) {
         Button("Delete", systemImage: "trash", role: .destructive) {
           recipesToDelete = Array(selection)
@@ -181,9 +197,10 @@ struct LibraryScreen: View {
             sortButton("Date added", sort: .createdAt)
           }
           Section {
+            Button("Cook several dishes", systemImage: "fork.knife") { startSelecting(forMeal: true) }
+              .disabled(recipes.count < 2)
             Button("Select recipes", systemImage: "checkmark.circle") {
-              selection.removeAll()
-              withAnimation { isSelecting = true }
+              startSelecting(forMeal: false)
             }
             .disabled(recipes.isEmpty)
             Button("Settings", systemImage: "gear") {
@@ -210,6 +227,30 @@ struct LibraryScreen: View {
   }
 
   // MARK: - Actions
+
+  private func startSelecting(forMeal: Bool) {
+    selection.removeAll()
+    isChoosingMeal = forMeal
+    withAnimation { isSelecting = true }
+  }
+
+  /// Plans the selected recipes to be ready as soon as they can all be.
+  private func cookTogether() {
+    let ids = recipes.map(\.id).filter(selection.contains)
+    Task {
+      do {
+        let details = try await database.read { db in
+          try ids.compactMap { try RecipeDetails.Request(id: $0).fetch(db) }
+        }
+        MealPlanner.shared.start(
+          ids, readyAt: MealPlan.readyDate(adding: MealPlan.minutes(for: details)))
+        withAnimation { isSelecting = false }
+        AppRouter.shared.openMeal()
+      } catch {
+        errorMessage = error.localizedDescription
+      }
+    }
+  }
 
   private var deletionTitle: Text {
     Text("Delete \(recipesToDelete.count) recipes?")

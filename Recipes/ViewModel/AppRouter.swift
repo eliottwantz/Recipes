@@ -24,6 +24,8 @@ final class AppRouter {
   /// Its own type, because a list treats links to the type of its selection as selecting a row.
   enum Route: Hashable {
     case recipe(Recipe.ID)
+    /// The meal being cooked, see `MealPlanner`.
+    case meal
   }
 
   var destination: Destination?
@@ -80,6 +82,13 @@ final class AppRouter {
     if let step = cookingStep {
       openCookingScreen(for: recipeId, step: step)
     }
+  }
+
+  func openMeal() {
+    guard MealPlanner.shared.plan != nil else { return }
+    destination = nil
+    tab = .library
+    path = [.meal]
   }
 
   func openCookingScreen(for recipeId: Recipe.ID, step: Int = 0, scaleFactor: Double = 1) {

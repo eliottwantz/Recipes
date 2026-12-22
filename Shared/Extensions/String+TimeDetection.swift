@@ -10,6 +10,8 @@ import Foundation
 struct DetectedTime {
   let range: Range<String.Index>
   let totalSeconds: Int
+  /// The end of a range such as "5-7 minutes", otherwise the same as `totalSeconds`.
+  let longestSeconds: Int
 
   var hours: Int { totalSeconds / 3600 }
   var minutes: Int { totalSeconds % 3600 / 60 }
@@ -28,14 +30,18 @@ extension String {
         func value(_ group: String) -> Double? { text(group).flatMap(TimePattern.value) }
 
         let seconds: Double
+        var longest: Double?
         if let hours = value("hours") {
           seconds =
             (hours + (text("andHalf") == nil ? 0 : 0.5)) * 3600 + (value("extraMinutes") ?? value("bareMinutes") ?? 0) * 60
+          longest = value("hoursEnd").map { $0 * 3600 }
         } else if let minutes = value("minutes") {
           seconds =
             (minutes + (text("andHalfMinute") == nil ? 0 : 0.5)) * 60 + (value("extraSeconds") ?? 0)
+          longest = value("minutesEnd").map { $0 * 60 }
         } else if let onlySeconds = value("seconds") {
           seconds = onlySeconds
+          longest = value("secondsEnd")
         } else {
           seconds = 30 * 60  // "half an hour"
         }
@@ -44,7 +50,9 @@ extension String {
         guard let range = Range(match.range, in: self), seconds >= 1, seconds < 24 * 3600 else {
           return nil
         }
-        return DetectedTime(range: range, totalSeconds: Int(seconds.rounded()))
+        return DetectedTime(
+          range: range, totalSeconds: Int(seconds.rounded()),
+          longestSeconds: Int(Swift.max(seconds, longest ?? 0).rounded()))
       }
   }
 }
@@ -81,8 +89,10 @@ private enum TimePattern {
     let number =
       #"(?:\#(Quantity.pattern)|(?:\#(anyOf(tens))(?:[-\s]\#(anyOf(ones)))?"#
       + #"|\#(anyOf(teens))|\#(anyOf(ones)))(?!\p{L}))"#
-    // Only the first number of a range is kept.
-    let rest = #"(?:\s*(?:[-–—]|\b(?:to|or|à|ou)\b)\s*\#(number))?[\s-]*"#
+    func rest(_ end: String? = nil) -> String {
+      let last = end.map { "(?<\($0)>\(number))" } ?? number
+      return #"(?:\s*(?:[-–—]|\b(?:to|or|à|ou)\b)\s*\#(last))?[\s-]*"#
+    }
     let and = #"\s*(?:,|\band\b|\bet\b)?\s*"#
     let hourUnit = #"(?:hours?|heures?|hrs?|h)(?!\p{L})"#
     let minuteUnit = #"(?:minutes?|mins?|mn)(?!\p{L})"#
@@ -91,14 +101,14 @@ private enum TimePattern {
     // "1 h 30" has no minutes unit.
     let bareMinutes = #"(?<=h)\s?(?<bareMinutes>[0-5]\d)(?!\d|\s?(?:g|kg|ml|cl|°|%))"#
     let hours =
-      #"(?<hours>\#(number))\#(rest)\#(hourUnit)"#
+      #"(?<hours>\#(number))\#(rest("hoursEnd"))\#(hourUnit)"#
       + #"(?:(?<andHalf>\s+(?:and\s+a\s+half|et\s+demie?)\b)"#
-      + #"|\#(and)(?<extraMinutes>\#(number))\#(rest)\#(minuteUnit)|\#(bareMinutes))?"#
+      + #"|\#(and)(?<extraMinutes>\#(number))\#(rest())\#(minuteUnit)|\#(bareMinutes))?"#
     let minutes =
-      #"(?<minutes>\#(number))\#(rest)\#(minuteUnit)"#
+      #"(?<minutes>\#(number))\#(rest("minutesEnd"))\#(minuteUnit)"#
       + #"(?:(?<andHalfMinute>\s+(?:and\s+a\s+half|et\s+demie?)\b)"#
-      + #"|\#(and)(?<extraSeconds>\#(number))\#(rest)\#(secondUnit))?"#
-    let seconds = #"(?<seconds>\#(number))\#(rest)\#(secondUnit)"#
+      + #"|\#(and)(?<extraSeconds>\#(number))\#(rest())\#(secondUnit))?"#
+    let seconds = #"(?<seconds>\#(number))\#(rest("secondsEnd"))\#(secondUnit)"#
     let half = #"(?:half\s+an\s+hour|(?:une\s+)?demi[-\s]heure)\b"#
 
     return try! NSRegularExpression(
