@@ -22,6 +22,9 @@ In Xcode, the **Recipes** scheme runs the development app and **Recipes Release*
 
 1. `mise run version minor` when the version changes (or `major`, `patch`, `1.2.0`), then commit. Versions follow semver.
 2. Push the commit, then run `mise run release:testflight`. It checks that the commit is on GitHub, archives, uploads, then tags the commit `v<version>+<build>` and pushes the tag. The build number is one more than the highest tagged build, which is why the tag has to reach GitHub.
+3. Run `mise run release:testers` to give the build to the Friends&Family testers. It waits until Apple has processed the build, has Claude (Sonnet, with the `claude` CLI) write What to Test from the changes since the previous tag, submits the build for Beta App Review and adds it to the group. What to Test only lists what testers can notice, or says "Bug fixes and improvements." `--notes "<text>"` writes it yourself, `--group <name>` picks another group, and `--dry-run` shows the text and where the build stands without changing anything.
+
+   It uses an App Store Connect API key with the App Manager role, read with the 1Password CLI (`op`) from the item "App Store Connect Key" in the Personal vault: the fields `keyid` and `issuer_id`, and the attached `AuthKey_PB7XZT4HX7.p8`.
 
 ## Changing the database
 

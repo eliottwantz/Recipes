@@ -1,0 +1,260 @@
+#!/usr/bin/env bun
+//MISE description="Give a TestFlight build to an external group: set What to Test, submit it for Beta App Review and add it to the group"
+//
+// Usage: mise run release:testers [build] [--group <name>] [--notes <text>] [--dry-run]
+//   build     The build number. Defaults to the highest v<version>+<build> tag.
+//   --group   The beta group. Defaults to Friends&Family.
+//   --notes   What to Test. By default, Claude writes it from the changes since the previous tag.
+//   --dry-run Look everything up and write What to Test, but change nothing.
+//
+// The App Store Connect API key is read from 1Password with `op read`. ASC_KEY_ID, ASC_ISSUER_ID
+// and ASC_PRIVATE_KEY replace the references below, as op:// references or as the values.
+
+import { sign } from "node:crypto";
+
+const bundleID = "com.develiott.Recipes";
+const api = "https://api.appstoreconnect.apple.com";
+const keyItem = "op://Personal/App Store Connect Key";
+
+// MARK: Arguments
+
+const args = process.argv.slice(2);
+function option(name: string): string | undefined {
+  const index = args.indexOf(name);
+  if (index === -1) return undefined;
+  const [, value] = args.splice(index, 2);
+  if (value === undefined) fail(`${name} needs a value.`);
+  return value;
+}
+const groupName = option("--group") ?? "Friends&Family";
+const notesOption = option("--notes");
+const dryRun = args.includes("--dry-run");
+const buildArgument = args.find((arg) => !arg.startsWith("--"));
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+// MARK: Tags
+
+function jj(...jjArgs: string[]): string {
+  const result = Bun.spawnSync(["jj", ...jjArgs], { stderr: "inherit" });
+  if (result.exitCode !== 0) fail(`jj ${jjArgs.join(" ")} failed.`);
+  return result.stdout.toString();
+}
+
+const tags = jj("tag", "list", "-T", 'name ++ "\\n"', "glob:v*+*")
+  .split("\n")
+  .map((name) => name.match(/^v(.+)\+(\d+)$/))
+  .filter((match) => match !== null)
+  .map(([name, version, build]) => ({ name, version, build: Number(build) }))
+  .sort((a, b) => a.build - b.build);
+
+const tag = buildArgument
+  ? tags.find((tag) => tag.build === Number(buildArgument))
+  : tags.at(-1);
+if (!tag) fail(buildArgument ? `No tag for build ${buildArgument}.` : "No release tag yet.");
+const previousTag = tags.filter((other) => other.build < tag.build).at(-1);
+
+// MARK: What to Test
+
+const genericNotes: Record<string, string> = {
+  en: "Bug fixes and improvements.",
+  fr: "Corrections de bugs et améliorations.",
+};
+
+/// Asks Claude to describe what testers will notice, from the commits and the diff since the
+/// previous tag. Changes nobody sees get the generic line.
+function writeNotes(locale: string): string {
+  const range = previousTag ? `"${previousTag.name}".."${tag!.name}"` : `"${tag!.name}"`;
+  const commits = jj("log", "--no-graph", "-r", range, "-T", 'description ++ "\\n---\\n"');
+  const from = previousTag ? `"${previousTag.name}"` : `"${tag!.name}"-`;
+  const diff = jj("diff", "--git", "--from", from, "--to", `"${tag!.name}"`).slice(0, 150_000);
+
+  const language = new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "English";
+  const generic = genericNotes[locale.split("-")[0]] ?? genericNotes.en;
+  const instructions = `You write the "What to Test" text for a TestFlight build of Recipes, an iPhone app for saving recipes and cooking from them. The testers are the developer's friends and family, not developers.
+
+You get the commit messages and the diff since the previous build. Describe only what a tester can see or notice in the app: new features, changed screens, and fixed bugs they could have run into. Leave out everything else: refactoring, tests, build and release scripts, the server, documentation, logging and screens that only exist in debug builds.
+
+Write in ${language}. Use plain text, since TestFlight doesn't render Markdown: one short sentence per change, each on its own line starting with "• ", most noticeable first, at most 6 lines. Use everyday words, not code names. Where useful, say where in the app to find the change.
+
+If nothing a tester could notice changed, answer exactly: ${generic}
+
+Answer with the text only, nothing before or after it.`;
+
+  // Started from inside Claude Code, the CLI would otherwise think it's a nested session.
+  const env = { ...process.env };
+  delete env.CLAUDECODE;
+  const result = Bun.spawnSync(
+    [
+      "claude", "--print",
+      "--model", "claude-sonnet-5-6",
+      "--effort", "medium",
+      "--system-prompt", instructions,
+      "--tools", "",
+      "--strict-mcp-config",
+      "--setting-sources", "",
+      "--no-session-persistence",
+    ],
+    {
+      stdin: Buffer.from(`Commits:\n${commits}\nDiff:\n${diff}`),
+      env,
+      stderr: "inherit",
+    },
+  );
+  const text = result.stdout.toString().trim();
+  if (result.exitCode !== 0 || text === "") {
+    fail("Claude couldn't write What to Test. Pass it with --notes.");
+  }
+  // TestFlight allows 4000 characters.
+  return text.slice(0, 4000);
+}
+
+// MARK: App Store Connect API
+
+/// Reads a value from 1Password, unless the environment variable already holds it.
+function secret(variable: string, reference: string): string {
+  const value = process.env[variable] ?? reference;
+  if (!value.startsWith("op://")) return value;
+  const result = Bun.spawnSync(["op", "read", value], { stderr: "inherit" });
+  if (result.exitCode !== 0) fail(`Couldn't read ${value} from 1Password. Is the 1Password CLI signed in?`);
+  return result.stdout.toString().trim();
+}
+const key = {
+  id: secret("ASC_KEY_ID", `${keyItem}/keyid`),
+  issuer: secret("ASC_ISSUER_ID", `${keyItem}/issuer_id`),
+  privateKey: secret("ASC_PRIVATE_KEY", `${keyItem}/AuthKey_PB7XZT4HX7.p8`),
+};
+
+function token(): string {
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = [
+    encode({ alg: "ES256", kid: key.id, typ: "JWT" }),
+    // Apple accepts tokens that live up to 20 minutes.
+    encode({ iss: key.issuer, iat: now, exp: now + 15 * 60, aud: "appstoreconnect-v1" }),
+  ].join(".");
+  const signature = sign("sha256", Buffer.from(unsigned), {
+    key: key.privateKey,
+    dsaEncoding: "ieee-p1363",
+  });
+  return `${unsigned}.${signature.toString("base64url")}`;
+}
+
+type Resource = { id: string; type: string; attributes: Record<string, any> };
+
+async function request(method: string, path: string, body?: object): Promise<any> {
+  const response = await fetch(api + path, {
+    method,
+    headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
+  if (response.status === 204) return null;
+  const json: any = await response.json();
+  if (!response.ok) {
+    const details = (json.errors ?? []).map((e: any) => e.detail ?? e.title).join(" ");
+    throw new Error(`${method} ${path} answered ${response.status}: ${details}`);
+  }
+  return json;
+}
+const list = async (path: string): Promise<Resource[]> => (await request("GET", path)).data;
+const query = (values: Record<string, string>) => new URLSearchParams(values).toString();
+
+// MARK: Steps
+
+const [app] = await list(`/v1/apps?${query({ "filter[bundleId]": bundleID })}`);
+if (!app) fail(`App Store Connect has no app with the bundle ID ${bundleID}.`);
+
+const [group] = await list(
+  `/v1/betaGroups?${query({ "filter[app]": app.id, "filter[name]": groupName })}`,
+);
+if (!group) fail(`The app has no beta group named ${groupName}.`);
+const external = !group.attributes.isInternalGroup;
+
+console.log(`Build ${tag.build} (version ${tag.version}) for ${groupName}`);
+// What to Test is in the app's primary language. External testers see it in TestFlight.
+const locale = app.attributes.primaryLocale ?? "en-US";
+if (!notesOption) console.log("Asking Claude to write What to Test…");
+const notes = notesOption ?? writeNotes(locale);
+console.log(`What to Test (${locale}):\n${notes}\n`);
+
+// The build appears a few minutes after the upload, and can be used once Apple has processed it.
+async function processedBuild(): Promise<Resource> {
+  const deadline = Date.now() + 45 * 60 * 1000;
+  let lastState = "";
+  while (true) {
+    const [build] = await list(
+      `/v1/builds?${query({
+        "filter[app]": app.id,
+        "filter[version]": String(tag!.build),
+        "filter[preReleaseVersion.version]": tag!.version,
+      })}`,
+    );
+    const state = build?.attributes.processingState ?? "NOT_FOUND";
+    if (state === "VALID") return build;
+    if (state === "FAILED" || state === "INVALID") fail(`Apple couldn't process the build: ${state}.`);
+    if (Date.now() > deadline) fail(`The build is still ${state} after 45 minutes. Try again later.`);
+    if (state !== lastState) {
+      console.log(state === "NOT_FOUND" ? "Waiting for the build to appear…" : `Waiting for Apple to process the build (${state})…`);
+      lastState = state;
+    }
+    await Bun.sleep(30_000);
+  }
+}
+const build = await processedBuild();
+
+if (dryRun) {
+  const groupBuilds = await list(`/v1/betaGroups/${group.id}/builds?limit=200`);
+  const review = await list(`/v1/betaAppReviewSubmissions?${query({ "filter[build]": build.id })}`);
+  const inGroup = groupBuilds.some((b) => b.id === build.id);
+  console.log(`Dry run. The build is processed, and ${inGroup ? "already" : "not yet"} in ${groupName}.`);
+  console.log(`Beta App Review: ${review[0]?.attributes.betaReviewState ?? "not submitted"}.`);
+  process.exit(0);
+}
+
+const localizations = await list(`/v1/builds/${build.id}/betaBuildLocalizations`);
+const localization = localizations.find((l) => l.attributes.locale === locale);
+if (localization) {
+  await request("PATCH", `/v1/betaBuildLocalizations/${localization.id}`, {
+    data: { type: "betaBuildLocalizations", id: localization.id, attributes: { whatsNew: notes } },
+  });
+} else {
+  await request("POST", "/v1/betaBuildLocalizations", {
+    data: {
+      type: "betaBuildLocalizations",
+      attributes: { locale, whatsNew: notes },
+      relationships: { build: { data: { type: "builds", id: build.id } } },
+    },
+  });
+}
+console.log(`Set What to Test (${locale}).`);
+
+// External testers only get builds that passed Beta App Review. Later builds of a version that
+// already passed are usually approved within minutes.
+if (external) {
+  const [submission] = await list(
+    `/v1/betaAppReviewSubmissions?${query({ "filter[build]": build.id })}`,
+  );
+  if (submission) {
+    console.log(`Already submitted for Beta App Review (${submission.attributes.betaReviewState}).`);
+  } else {
+    const created = await request("POST", "/v1/betaAppReviewSubmissions", {
+      data: {
+        type: "betaAppReviewSubmissions",
+        relationships: { build: { data: { type: "builds", id: build.id } } },
+      },
+    });
+    console.log(`Submitted for Beta App Review (${created.data.attributes.betaReviewState}).`);
+  }
+}
+
+await request("POST", `/v1/betaGroups/${group.id}/relationships/builds`, {
+  data: [{ type: "builds", id: build.id }],
+});
+console.log(
+  external
+    ? `Added to ${groupName}. Testers get it once Beta App Review approves it.`
+    : `Added to ${groupName}.`,
+);
