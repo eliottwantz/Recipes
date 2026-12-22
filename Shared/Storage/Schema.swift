@@ -56,6 +56,20 @@ struct RecipePhoto: Identifiable, Hashable, Sendable {
   var photoData = Data()
 }
 
+/// One time the recipe was cooked, and what the user thought of it.
+@Table("recipe_journal_entries")
+struct JournalEntry: Identifiable, Hashable, Sendable {
+  let id: UUID
+  var recipeId: Recipe.ID
+  var cookedAt: Date = .now
+  /// From 1 to 5, or 0 without one.
+  var rating = 0
+  var note = ""
+  /// Empty without a photo, like the thumbnail.
+  var thumbnailData = Data()
+  var photoData = Data()
+}
+
 // MARK: - Only on this device
 
 /// A running timer. Alarms belong to one device, so these are never synced.
@@ -102,6 +116,15 @@ extension CookingTimer {
   func fractionRemaining(at date: Date) -> Double {
     guard durationSeconds > 0 else { return hasEnded(at: date) ? 0 : 1 }
     return Swift.min(remainingSeconds(at: date) / Double(durationSeconds), 1)
+  }
+}
+
+extension JournalEntry {
+  /// What the user wrote, without the spaces around it.
+  var trimmedNote: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+  static func newestFirst(for recipeId: Recipe.ID) -> SelectOf<JournalEntry> {
+    Self.where { $0.recipeId.eq(recipeId) }.order { ($0.cookedAt.desc(), $0.id) }
   }
 }
 

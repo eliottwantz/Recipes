@@ -64,6 +64,8 @@ struct RecipeDetailView: View {
           .foregroundStyle(.secondary)
       }
 
+      LastTimeCard(recipeId: recipe.id)
+
       if !recipeDetails.ingredients.isEmpty, !recipeDetails.instructions.isEmpty {
         Picker("Show", selection: $part.animation(.snappy)) {
           Text("Ingredients").tag(Part.ingredients)
@@ -87,6 +89,7 @@ struct RecipeDetailView: View {
       if let notes = recipe.notes {
         DetailSection("Notes") { Text(notes.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric)).detailCard() }
       }
+      JournalSection(recipeId: recipe.id)
       PhotosSection(recipeDetails: recipeDetails)
       if let nutrition = recipe.nutrition, !nutrition.isEmpty {
         NutritionSection(nutrition: nutrition)

@@ -31,6 +31,16 @@ struct SchemaRecipe: Equatable, Sendable {
   var dateCreated: Date?
   /// The user's own notes, which schema.org has no property for.
   var notes: String?
+  /// The user's cooking journal, which schema.org has no property for either.
+  var journal: [JournalRecord] = []
+
+  struct JournalRecord: Equatable, Sendable {
+    var date: Date
+    var rating: Int
+    var note: String
+    /// A `data:` URL.
+    var photo: String?
+  }
 }
 
 // MARK: - Reading
@@ -57,6 +67,14 @@ extension SchemaRecipe: Decodable {
     }
     url = json["url"]?.string
     notes = json[Self.notesKey]?.string
+    journal = (json[Self.journalKey]?.elements ?? []).compactMap { entry in
+      guard let date = entry["date"]?.string.flatMap({ try? Date($0, strategy: Self.dateStyle) })
+      else { return nil }
+      let rating = entry["rating"]?.string.flatMap { Int($0) } ?? 0
+      return JournalRecord(
+        date: date, rating: min(max(rating, 0), 5), note: entry["note"]?.string ?? "",
+        photo: entry["photo"]?.string)
+    }
     dateCreated = json["dateCreated"]?.string.flatMap { try? Date($0, strategy: Self.dateStyle) }
     category = list("recipeCategory")
     cuisine = list("recipeCuisine")
@@ -147,6 +165,7 @@ extension Nutrition {
 extension SchemaRecipe: Encodable {
   private static let idPrefix = "urn:uuid:"
   private static let notesKey = "recipes:notes"
+  private static let journalKey = "recipes:journal"
   private static let dateStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
   private struct Key: CodingKey {
@@ -163,7 +182,7 @@ extension SchemaRecipe: Encodable {
       try container.encodeIfPresent(value, forKey: Key(key))
     }
 
-    if notes == nil {
+    if notes == nil, journal.isEmpty {
       try set("@context", "https://schema.org")
     } else {
       var context = container.nestedUnkeyedContainer(forKey: Key("@context"))
@@ -187,6 +206,16 @@ extension SchemaRecipe: Encodable {
     try set("dateCreated", dateCreated?.formatted(Self.dateStyle))
     try set("recipeIngredient", ingredients)
     try set(Self.notesKey, notes)
+    try set(
+      Self.journalKey,
+      journal.isEmpty
+        ? nil
+        : journal.map { entry in
+          var object = ["date": entry.date.formatted(Self.dateStyle), "note": entry.note]
+          if entry.rating > 0 { object["rating"] = String(entry.rating) }
+          object["photo"] = entry.photo
+          return object
+        })
 
     if let nutrition {
       var facts = ["@type": "NutritionInformation"]

@@ -27,12 +27,15 @@ final class AppRouter {
   }
 
   var destination: Destination?
+  private var finishedRecipeId: Recipe.ID?
 
   @CasePathable
   enum Destination: Equatable {
     case cooking(CookingSession)
     case editRecipe(RecipeDetails)
     case addRecipe(RecipeDetails)
+    /// A journal entry, new or saved.
+    case journal(JournalEntry)
     case settings
   }
 
@@ -86,6 +89,20 @@ final class AppRouter {
 
   func closeCookingScreen() {
     destination = nil
+  }
+
+  /// Asks how it went once the last step is done, while it's still fresh.
+  func finishCooking(_ recipeId: Recipe.ID) {
+    finishedRecipeId = recipeId
+    destination = nil
+  }
+
+  /// The journal waits for the cooking screen to close, or it would stay dark like it.
+  func cookingScreenDidClose() {
+    guard let recipeId = finishedRecipeId else { return }
+    finishedRecipeId = nil
+    guard destination == nil else { return }
+    destination = .journal(JournalEntry(id: UUID(), recipeId: recipeId))
   }
 
   @discardableResult

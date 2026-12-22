@@ -47,7 +47,7 @@ struct RecipeCookingScreen: View {
             }
             pages
             StepButtons(step: step, count: instructions.count) {
-              AppRouter.shared.closeCookingScreen()
+              AppRouter.shared.finishCooking(recipeDetails.id)
             }
           }
         }

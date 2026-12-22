@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct RecipeExport: Transferable {
   enum Contents {
     case library
-    /// Leaves out the user's notes, because it is likely to be sent to someone else.
+    /// Leaves out the user's notes and journal, because it is likely to be sent to someone else.
     case recipe(Recipe)
   }
 
@@ -50,7 +50,14 @@ struct RecipeExport: Transferable {
         let details = try await database.read({ try RecipeDetails.Request(id: id).fetch($0) })
       else { continue }
       var recipe = SchemaRecipe(details, includesPhotos: true)
-      if case .recipe = contents { recipe.notes = nil }
+      switch contents {
+      case .recipe:
+        recipe.notes = nil
+      case .library:
+        recipe.journal = try await database.read { db in
+          try JournalEntry.newestFirst(for: id).fetchAll(db).map(SchemaRecipe.JournalRecord.init)
+        }
+      }
       if !isFirst { try file.write(contentsOf: Data(",\n".utf8)) }
       isFirst = false
       try file.write(contentsOf: encoder.encode(recipe))
@@ -79,7 +86,13 @@ enum RecipeBackup {
           if exists { continue }
         }
         let details = await RecipeImporter().details(for: source)
-        try await database.write { try details.save(in: $0) }
+        let journal = source.journal.enumerated().map { index, record in
+          JournalEntry(record, id: details.id.derived("journal", index), recipeId: details.id)
+        }
+        try await database.write { db in
+          try details.save(in: db)
+          for entry in journal { try JournalEntry.upsert { entry }.execute(db) }
+        }
         added += 1
       }
     }
@@ -104,5 +117,33 @@ enum RecipeBackup {
     case noRecipes
 
     var errorDescription: String? { String(localized: "This file has no recipes.") }
+  }
+}
+
+extension SchemaRecipe.JournalRecord {
+  init(_ entry: JournalEntry) {
+    self.init(
+      date: entry.cookedAt, rating: entry.rating, note: entry.note,
+      photo: entry.photoData.isEmpty
+        ? nil : "data:image/jpeg;base64," + entry.photoData.base64EncodedString())
+  }
+}
+
+extension JournalEntry {
+  init(_ record: SchemaRecipe.JournalRecord, id: UUID, recipeId: Recipe.ID) {
+    self.init(
+      id: id, recipeId: recipeId, cookedAt: record.date, rating: record.rating, note: record.note)
+    if let photo = record.photo, let comma = photo.firstIndex(of: ","),
+      let data = Data(base64Encoded: String(photo[photo.index(after: comma)...]))
+    {
+      setPhoto(from: data)
+    }
+  }
+
+  /// Shrinks the photo like the recipe's own. Leaves the entry as it is for data that isn't one.
+  mutating func setPhoto(from imageData: Data) {
+    guard let photo = RecipePhoto(recipeId: recipeId, imageData: imageData) else { return }
+    photoData = photo.photoData
+    thumbnailData = photo.thumbnailData
   }
 }

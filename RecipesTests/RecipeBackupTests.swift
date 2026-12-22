@@ -18,6 +18,11 @@ struct RecipeBackupTests {
     try database.write { [risotto] db in
       try SampleRecipes.bruschetta.save(in: db)
       try risotto.save(in: db)
+      try JournalEntry.insert {
+        JournalEntry(
+          id: UUID(), recipeId: risotto.id, cookedAt: Date(timeIntervalSince1970: 1_700_000_000),
+          rating: 4, note: "Less salt", photoData: risotto.photos[0].photoData)
+      }.execute(db)
     }
     return database
   }
@@ -37,6 +42,11 @@ struct RecipeBackupTests {
     #expect(after.ingredients == before.ingredients)
     #expect(after.instructions == before.instructions)
     #expect(after.photos.count == 1)
+    let journal = try await copy.read { try JournalEntry.all.fetchAll($0) }
+    #expect(journal.map(\.note) == ["Less salt"])
+    #expect(journal.map(\.rating) == [4])
+    #expect(journal.map(\.cookedAt) == [Date(timeIntervalSince1970: 1_700_000_000)])
+    #expect(journal.allSatisfy { !$0.photoData.isEmpty && !$0.thumbnailData.isEmpty })
     #expect(abs(after.recipe.createdAt.timeIntervalSince(before.recipe.createdAt)) < 1)
   }
 
@@ -48,6 +58,7 @@ struct RecipeBackupTests {
     let recipe = try JSONDecoder().decode(SchemaRecipe.self, from: Data(contentsOf: file))
     #expect(recipe.name == "Creamy Mushroom Risotto")
     #expect(recipe.notes == nil)
+    #expect(recipe.journal.isEmpty)
     #expect(recipe.images.count == 1)
   }
 
