@@ -69,9 +69,23 @@ struct IngredientMatchTests {
   }
 }
 
-struct InflectionTests {
-  @Test func appliesInflection() {
-    #expect(String(inflecting: "^[\(1) more](inflect: true)") == "1 more")
-    #expect(String(inflecting: "^[\(2) serving](inflect: true)") == "2 servings")
+struct PluralTests {
+  @Test(arguments: [
+    ("en", 1, "Delete 1 recipe?", "1 serving", "1 more"),
+    ("en", 2, "Delete 2 recipes?", "2 servings", "2 more"),
+    ("fr", 1, "Supprimer 1 recette ?", "1 portion", "1 autre"),
+    ("fr", 2, "Supprimer 2 recettes ?", "2 portions", "2 autres"),
+  ])
+  func agreesWithTheCount(
+    language: String, count: Int, deletion: String, servings: String, more: String
+  ) throws {
+    let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+    let bundle = try #require(Bundle(path: path))
+    // French puts a no-break space before the question mark.
+    let title = String(localized: "Delete \(count) recipes?", bundle: bundle)
+      .replacing("\u{A0}", with: " ").replacing("\u{202F}", with: " ")
+    #expect(title == deletion)
+    #expect(String(localized: "\(count) servings", bundle: bundle) == servings)
+    #expect(String(localized: "\(count) more", bundle: bundle) == more)
   }
 }

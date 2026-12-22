@@ -155,7 +155,7 @@ struct IngredientFinderScreen: View {
         if matches.isEmpty {
           Text("None of your recipes use these yet")
         } else {
-          Text("^[\(matches.count) recipe](inflect: true) to try")
+          Text("\(matches.count) recipes to try")
         }
       }
       .font(.title3.weight(.bold))
@@ -301,7 +301,7 @@ private struct MatchCard: View {
     var items = Array(match.missing.prefix(3))
     let others = match.missing.count - items.count
     if others > 0 {
-      items.append(String(inflecting: "^[\(others) more](inflect: true)"))
+      items.append(String(localized: "\(others) more"))
     }
     return String(localized: "Missing: \(items.formatted(.list(type: .and)))")
   }

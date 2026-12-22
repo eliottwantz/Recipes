@@ -74,7 +74,7 @@ struct IngredientsSection: View {
       .joined(separator: "\n")
     ToastManager.shared.show(
       icon: "doc.on.doc", title: "Copied",
-      subtitle: "^[\(ingredients.count) ingredient](inflect: true)")
+      subtitle: "\(ingredients.count) ingredients")
     copies += 1
   }
 }
@@ -89,7 +89,7 @@ private struct ServingsStepper: View {
 
   private var value: Text {
     servings > 0
-      ? Text("^[\(scaledServings) serving](inflect: true)")
+      ? Text("\(scaledServings) servings")
       : Text("× \(scaleFactor.formatted(.number.precision(.fractionLength(0...1))))")
   }
 

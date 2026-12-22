@@ -89,7 +89,7 @@ struct RecipeFacts: View {
 
   @ViewBuilder private var servings: some View {
     if recipe.servings > 0 {
-      Text("^[\(recipe.servings) serving](inflect: true)")
+      Text("\(recipe.servings) servings")
     }
   }
 }

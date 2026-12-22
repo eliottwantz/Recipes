@@ -123,6 +123,6 @@ struct RatingStars: View {
     }
     .font(.footnote)
     .accessibilityElement()
-    .accessibilityLabel("^[\(rating) star](inflect: true)")
+    .accessibilityLabel("\(rating) stars")
   }
 }

@@ -212,7 +212,7 @@ struct LibraryScreen: View {
   // MARK: - Actions
 
   private var deletionTitle: Text {
-    Text("Delete ^[\(recipesToDelete.count) recipe](inflect: true)?")
+    Text("Delete \(recipesToDelete.count) recipes?")
   }
 
   private var isConfirmingDeletion: Binding<Bool> {

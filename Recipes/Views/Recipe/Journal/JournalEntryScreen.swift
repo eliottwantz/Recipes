@@ -155,7 +155,7 @@ private struct RatingPicker: View {
     .sensoryFeedback(.selection, trigger: rating)
     .accessibilityElement()
     .accessibilityLabel("Rating")
-    .accessibilityValue(rating == 0 ? Text("None") : Text("^[\(rating) star](inflect: true)"))
+    .accessibilityValue(rating == 0 ? Text("None") : Text("\(rating) stars"))
     .accessibilityAdjustableAction { direction in
       switch direction {
       case .increment: rating = min(5, rating + 1)
