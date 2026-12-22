@@ -7,7 +7,7 @@ import Foundation
 
 /// The prompt that sets Muse up: it connects to this app's server, creates the Recipes side chat
 /// and seeds it with standing instructions. It stays in English, since it's written for Muse, but
-/// Muse writes the recipes in the language of this iPhone.
+/// Muse writes the recipes in the language and measurement units of this iPhone.
 enum MuseSetup {
   /// The iPhone's language rather than the app's, which only comes in English and French.
   static var recipeLanguage: String {
@@ -19,9 +19,21 @@ enum MuseSetup {
     return name
   }
 
-  static func prompt(server: URL, language: String = recipeLanguage) -> String {
+  /// `Locale.current` follows the region, or the Measurement System chosen in the Settings app.
+  /// British recipes are metric too, so only the US system gets US units.
+  static func units(for system: Locale.MeasurementSystem) -> String {
+    system == .us
+      ? "US customary units (cups, fl oz, oz, lb, inches, °F)"
+      : "metric units (g, kg, ml, l, cm, °C)"
+  }
+
+  static func prompt(
+    server: URL, language: String = recipeLanguage,
+    measurementSystem: Locale.MeasurementSystem = Locale.current.measurementSystem
+  ) -> String {
     let endpoint = server.appending(path: "mcp").absoluteString
     let host = server.host() ?? endpoint
+    let units = units(for: measurementSystem)
     return """
       Set up recipe extraction into my Recipes iOS app, exactly as specified below. Do all of it \
       now, in order, and confirm each step as you complete it.
@@ -95,8 +107,15 @@ enum MuseSetup {
       - Never invent quantities, times, servings, categories, tags or nutrition. Leave out what \
       the source doesn't give, and name the omission in your reply.
       - Write the recipe in \(language), translating when needed. Keep the author's name, the \
-      source URL, quantities, times and temperatures exactly as stated. Put conversions beside the \
-      original, never in place of it.
+      source URL and times exactly as stated.
+      - Use \(units) everywhere: ingredients, steps and temperatures. If the source gives both \
+      systems, use its own figures. Otherwise convert, and round to amounts a cook can measure. \
+      Convert weight to weight and liquid volume to volume. For dry ingredients in cups, use the \
+      usual weight of that ingredient when the target is metric. Leave teaspoons, tablespoons and \
+      counts as they are.
+      - Write only the converted amount, without the original in parentheses: the app scales the \
+      first amount of each ingredient, so a second one would become wrong. Converting a stated \
+      amount isn't inventing one. In your reply, say that you converted the units.
       - Validate the JSON with a parser before sending. Image links from social media CDNs may \
       expire; include them anyway.
 

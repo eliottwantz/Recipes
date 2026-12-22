@@ -17,6 +17,18 @@ struct MuseSetupTests {
     #expect(Locale(identifier: "en").localizedString(forLanguageCode: "fr") == "French")
   }
 
+  @Test(arguments: [
+    ("fr_FR", "metric units"), ("fr_CA", "metric units"), ("en_GB", "metric units"),
+    ("en_US", "US customary units"), ("en_US@measure=metric", "metric units"),
+  ])
+  func asksForTheUnitsOfTheLocale(identifier: String, units: String) {
+    let prompt = MuseSetup.prompt(
+      server: URL(string: "https://recipes.develiott.com")!, language: "English",
+      measurementSystem: Locale(identifier: identifier).measurementSystem)
+
+    #expect(prompt.contains("Use \(units)"))
+  }
+
   @Test func asksMuseForTheChatID() {
     let prompt = MuseSetup.prompt(server: URL(string: "https://recipes.develiott.com")!, language: "French")
 
