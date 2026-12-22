@@ -4,14 +4,19 @@
 //
 
 import SwiftUI
+import UserNotifications
 
-/// Connects Muse in three steps: paste the setup prompt into Muse, give it a key through its secure
-/// page, then paste back the ID of the side chat it created.
+/// Connects Muse in four steps: allow notifications, paste the setup prompt into Muse, give it a key
+/// through its secure page, then paste back the ID of the side chat it created. The notifications
+/// come first, because they're how the app learns that Muse sent a recipe; the other steps wait
+/// for them.
 struct MuseSetupScreen: View {
   @Environment(\.openURL) private var openURL
+  @Environment(\.scenePhase) private var scenePhase
 
   private let account = AccountManager.shared
 
+  @State private var notifications: UNAuthorizationStatus?
   @State private var hasKey: Bool?
   @State private var keyCheckFailed = false
   @State private var newKey: String?
@@ -23,16 +28,57 @@ struct MuseSetupScreen: View {
 
   var body: some View {
     Form {
-      promptSection
-      keySection
-      chatSection
+      notificationsSection
+      Group {
+        promptSection
+        keySection
+        chatSection
+      }
+      .disabled(!notificationsAllowed)
+      .opacity(notificationsAllowed ? 1 : 0.4)
     }
     .navigationTitle("Set Up Muse")
     .navigationBarTitleDisplayMode(.inline)
     .disabled(isWorking)
     .task { await checkKey() }
+    // Also when coming back from the Settings app.
+    .task(id: scenePhase) {
+      if scenePhase == .active { await checkNotifications() }
+    }
     .errorAlert("Something went wrong", message: $errorMessage)
     .sensoryFeedback(.success, trigger: copiedPrompt)
+  }
+
+  private var notificationsAllowed: Bool {
+    notifications == .authorized || notifications == .ephemeral
+  }
+
+  private var notificationsSection: some View {
+    Section {
+      switch notifications {
+      case .authorized, .ephemeral:
+        Label("Notifications Allowed", systemImage: "checkmark.circle.fill")
+          .foregroundStyle(.green)
+      case .denied:
+        Button("Open Settings", systemImage: "gear") {
+          openURL(URL(string: UIApplication.openNotificationSettingsURLString)!)
+        }
+      case nil:
+        ProgressView()
+      default:
+        Button("Allow Notifications", systemImage: "bell.badge") {
+          Task { await allowNotifications() }
+        }
+      }
+    } header: {
+      StepHeader(number: 1, title: "Allow notifications")
+    } footer: {
+      if notifications == .denied {
+        Text("Notifications are off for Recipes. Turn them on in Settings to continue.")
+      } else {
+        Text("Recipes lets you know as soon as Muse sends a recipe, and adds it to your library.")
+      }
+    }
   }
 
   private var promptSection: some View {
@@ -47,7 +93,7 @@ struct MuseSetupScreen: View {
         }
       }
     } header: {
-      StepHeader(number: 1, title: "Send Muse the setup prompt")
+      StepHeader(number: 2, title: "Send Muse the setup prompt")
     } footer: {
       Text("Paste it in a new chat. Muse connects to the app and creates a Recipes side chat.")
     }
@@ -78,7 +124,7 @@ struct MuseSetupScreen: View {
         ProgressView()
       }
     } header: {
-      StepHeader(number: 2, title: "Give Muse your key")
+      StepHeader(number: 3, title: "Give Muse your key")
     } footer: {
       if keyCheckFailed {
         Text("Recipes couldn't reach its server.")
@@ -113,7 +159,7 @@ struct MuseSetupScreen: View {
         if let id, text != id.uuidString.lowercased() { chatText = id.uuidString.lowercased() }
       }
     } header: {
-      StepHeader(number: 3, title: "Paste the side chat's ID")
+      StepHeader(number: 4, title: "Paste the side chat's ID")
     } footer: {
       if !chatText.isEmpty && MuseLink.chatID(in: chatText) == nil {
         Text("This isn't a chat ID.").foregroundStyle(.red)
@@ -124,6 +170,16 @@ struct MuseSetupScreen: View {
         Text("Muse sends it once everything works. Links Recipes can't read will open this side chat.")
       }
     }
+  }
+
+  private func checkNotifications() async {
+    notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+  }
+
+  private func allowNotifications() async {
+    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+    account.registerForPushNotifications()
+    await checkNotifications()
   }
 
   private func checkKey() async {
