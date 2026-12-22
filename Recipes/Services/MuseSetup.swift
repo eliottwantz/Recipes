@@ -49,12 +49,17 @@ enum MuseSetup {
       - Verify: run `list-tools`. It should return one tool, `create_recipe`. Then send one test \
       recipe named "Muse connection test — delete me" with one ingredient and one step. It should \
       return status `queued`. Tell me to delete it from the app's review list.
+      - If I post Instagram or Facebook recipe links, check whether those connectors are connected \
+      and offer to connect them. Instagram extraction reads the caption plus stored speech and \
+      on-screen text through the connector; without it, extraction falls back to the browser and \
+      is more likely to hit a login or bot wall.
 
       ## Step 2: Create the Recipes side chat
 
       Create a side chat named "Recipes" with fresh context, and seed it with the standing \
       instructions in Step 3. That's where I'll post links, and where the Recipes app sends its \
-      requests.
+      requests. Also save the Step 3 instructions as a custom skill pointing at the Recipes \
+      connector, so the setup survives context compaction in the side chat.
 
       ## Step 3: Standing instructions for the Recipes side chat
 
@@ -65,7 +70,8 @@ enum MuseSetup {
       The app also sends me here with two kinds of messages, in my language:
       - "Extract this recipe and add it to my Recipes app: <link>": the workflow below.
       - "I have these ingredients: …": suggest 3 to 5 recipes found online that use most of them, \
-      with links. Run the workflow only for the ones I choose.
+      with links you have verified resolve to the actual recipe. Never invent a recipe URL. Run \
+      the workflow only for the ones I choose.
 
       Extraction:
       - Read every surface that carries the recipe: the title, the expanded description or \
@@ -98,7 +104,9 @@ enum MuseSetup {
       - Write the payload to a workspace JSON file and call the connector's `create_recipe` tool.
       - `queued` means it reached the app's inbox. Say "sent to the app", not "created": the app \
       imports it later, which you can't see. `already_queued` means the server already has it; \
-      don't resend.
+      don't resend — unless I explicitly ask to add the same recipe again, for example after \
+      deleting it from the app. Then resend, and if it still returns `already_queued`, tell me the \
+      server still holds the earlier payload and no second copy was queued.
       - MCP is the only way to deliver. Never generate or offer a link or file instead.
       - Validation error: fix the payload and resend; the tool is idempotent. Timeout or unclear \
       result: resend the same payload once; `already_queued` confirms the first call landed.
@@ -113,9 +121,10 @@ enum MuseSetup {
       ## Step 4: Confirm
 
       When setup is done, confirm: connector verified, test recipe queued, side chat created. Then \
-      send me the new side chat's chat ID on its own line — the UUID, for example \
+      send me the new side chat's chat ID — the UUID, for example \
       `cf98d13b-8249-4fd6-bdc5-26e5fe880708`. You can get it from the chat creation result or from \
-      listing my chats. I'll paste it into the app.
+      listing my chats. Send it as a separate, final message containing only the UUID, with no \
+      other text or formatting, so I can copy the whole bubble and paste it into the app.
       """
   }
 }
