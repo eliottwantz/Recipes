@@ -9,6 +9,14 @@ if [[ "$(jj log -r @ --no-graph -T empty)" != true ]]; then
   exit 1
 fi
 
+# The build must be reproducible from GitHub. This uses what jj last saw of origin, which a push
+# from this machine keeps up to date.
+if [[ -z "$(jj log -r '@- & ::remote_bookmarks(remote=exact:"origin")' --no-graph -T 'commit_id')" ]]; then
+  echo "Push the commit first: it isn't on any branch of origin yet." >&2
+  jj log -r '@-' --no-graph >&2
+  exit 1
+fi
+
 # Without a session, the production Worker answers 401.
 status="$(curl -sS -m 15 -o /dev/null -w '%{http_code}' https://recipes.develiott.com/v1/inbox)"
 if [[ "$status" != 401 ]]; then
