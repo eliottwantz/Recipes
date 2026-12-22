@@ -24,6 +24,16 @@ struct MetricAmountTests {
     ("1 lb 4 oz ground beef", "567 g ground beef (1 lb + 4 oz)"),
     ("1 cup (125 g) flour", "125 g flour (1 cup)"),
     ("1 cup / 237 ml milk", "237 ml milk (1 cup)"),
+    ("1 cup flour (125 g), sifted", "125 g flour, sifted (1 cup)"),
+    ("1 cup (8 oz / 227 g) butter", "227 g butter (1 cup)"),
+    ("12 oz (340 g) mushrooms", "340 g mushrooms (12 oz)"),
+    ("12 oz mushrooms (340 g)", "340 g mushrooms (12 oz)"),
+    ("340 g (12 oz) mushrooms", "340 g mushrooms (12 oz)"),
+    ("340g (about 12 oz) mushrooms, sliced", "340 g mushrooms, sliced (12 oz)"),
+    ("340 g mushrooms (12 oz)", "340 g mushrooms (12 oz)"),
+    ("340 g / 12 oz mushrooms", "340 g mushrooms (12 oz)"),
+    ("250 g flour (2 cups)", "250 g flour (2 cups)"),
+    ("20 g fresh basil leaves (1/2 cup)", "20 g fresh basil leaves (1/2 cup)"),
     ("1 (14 oz) can tomatoes", "1 (397 g) can tomatoes"),
     ("2 c. à s. d'huile d'olive", "30 ml d'huile d'olive (2 c. à s.)"),
     ("1 cuillère à café de sel", "6 g de sel (1 cuillère à café)"),
@@ -37,7 +47,7 @@ struct MetricAmountTests {
   /// Foods it can't weigh dependably, and amounts that are already metric or aren't measured.
   @Test(arguments: [
     "1 cup fresh basil leaves", "1 tsp kosher salt", "1 cup flour tortillas", "2 cups red pepper",
-    "250 g flour", "3 eggs", "1 stick cinnamon", "1 can coconut milk", "8-inch pan", "Salt", "",
+    "250 g flour", "340 g (340 g) mushrooms", "3 eggs", "1 stick cinnamon", "1 can coconut milk", "8-inch pan", "Salt", "",
   ])
   func leavesTheRestAlone(ingredient: String) {
     #expect(shown(ingredient) == ingredient)
@@ -46,6 +56,7 @@ struct MetricAmountTests {
   @Test func scalesBeforeRounding() {
     #expect(shown("1 cup flour", scale: 2) == "240 g flour (2 cup)")
     #expect(shown("1 cup (125 g) flour", scale: 2) == "250 g flour (2 cup)")
+    #expect(shown("340 g (12 oz) mushrooms", scale: 2) == "680 g mushrooms (24 oz)")
     #expect(shown("1/8 tsp salt", scale: 4) == "3 g salt (½ tsp)")
   }
 
@@ -56,6 +67,8 @@ struct MetricAmountTests {
   @Test(arguments: [
     ("Stir in 1/2 cup of the sugar and 2 tbsp butter.", "Stir in 100 g of the sugar and 28 g butter."),
     ("Add 1 cup broth, 2 tbsp at a time.", "Add 240 ml broth, 2 tbsp at a time."),
+    ("Add 340 g (12 oz) mushrooms.", "Add 340 g mushrooms."),
+    ("Pour 1 cup water into a pot (3 L).", "Pour 240 ml water into a pot (3 L)."),
     ("Bake for 5 minutes in a 9-inch pan.", "Bake for 5 minutes in a 9-inch pan."),
     ("Ajouter 1 c. à s. d'huile et mélanger.", "Ajouter 15 ml d'huile et mélanger."),
   ])

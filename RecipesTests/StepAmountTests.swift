@@ -56,6 +56,17 @@ struct StepAmountTests {
     #expect(steps([ingredient], [step]).map { $0.contains("(") } == [false])
   }
 
+  @Test func doesNotRepeatAnAmountTheStepAlreadyGives() {
+    #expect(
+      steps(["340 g (12 oz) mushrooms"], ["Add the mushrooms (340 g)."])
+        == ["Add the mushrooms (340 g)."])
+    #expect(
+      steps(["340 g (12 oz) mushrooms"], ["Add the mushrooms."]) == ["Add the mushrooms (340 g)."])
+    #expect(
+      steps(["1 lb chicken"], ["Fry the chicken (10 minutes)."])
+        == ["Fry the chicken (454 g) (10 minutes)."])
+  }
+
   @Test func onlyAddsItToTheFirstMention() {
     #expect(
       steps(["8 oz mushrooms"], ["Fry the mushrooms.", "Fold in the mushrooms."])

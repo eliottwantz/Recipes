@@ -151,7 +151,8 @@ private struct StepWords {
   struct Mention {
     let ingredient: Int
     let end: String.Index
-    /// Whether it's only some of it, such as "half the butter" or "2 tbsp of the butter".
+    /// Whether it's only some of it, such as "half the butter", or the step already says how much,
+    /// such as "2 tbsp of the butter" or "the butter (30 g)".
     let isPart: Bool
   }
 
@@ -223,7 +224,8 @@ private struct StepWords {
     if clause.contains(/\b(?:mixture|melange)\s+(?:of|de)\s+$/) { return nil }
     return Mention(
       ingredient: ingredient, end: words[end - 1].range.upperBound,
-      isPart: clause.contains(Self.partBefore) || clause.contains(Self.amountBefore))
+      isPart: clause.contains(Self.partBefore) || clause.contains(Self.amountBefore)
+        || text[words[end - 1].range.upperBound...].prefixMatch(of: Self.amountAfter) != nil)
   }
 
   private func isAdjacent(_ first: Int, _ second: Int) -> Bool {
@@ -243,6 +245,9 @@ private struct StepWords {
   }
   private static var amountBefore: Regex<Substring> {
     /[\d½⅓⅔¼¾⅛](?!\d|\s*(?:min|sec|h\b|hour|heure|°|deg))(?:\s*\p{L}+\.?){0,2}\s*(?:(?:of|the|de|du|des|la|le|les)\s+)*(?:[dl]['’])?$/
+  }
+  private static var amountAfter: Regex<Substring> {
+    /\s*\([^)]*[\d½⅓⅔¼¾⅛](?!\d|\s*(?:min|sec|h\b|hour|heure|°|deg))[^)]*\)/
   }
 }
 
