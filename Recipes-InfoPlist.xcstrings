@@ -75,13 +75,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The microphone is used to speak your ingredients instead of typing them."
+            "value" : "The microphone is used to speak your ingredients instead of typing them, and to cook by voice."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Le micro sert à dicter vos ingrédients au lieu de les écrire."
+            "state" : "translated",
+            "value" : "Le micro sert à dicter vos ingrédients au lieu de les écrire, et à cuisiner à la voix."
           }
         }
       }

@@ -1257,6 +1257,16 @@
         }
       }
     },
+    "Face Gestures" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestes du visage"
+          }
+        }
+      }
+    },
     "Failed to read the shared content." : {
       "localizations" : {
         "fr" : {
@@ -1439,6 +1449,16 @@
         }
       }
     },
+    "I can't find that in the ingredients." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je ne trouve pas ça dans les ingrédients."
+          }
+        }
+      }
+    },
     "I have these ingredients: %@\n\nFind 3 to 5 recipes online that use most of them, with links. Then add the ones I choose to my Recipes app." : {
       "localizations" : {
         "fr" : {
@@ -1609,6 +1629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bibliothèque"
+          }
+        }
+      }
+    },
+    "Listening" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À l’écoute"
           }
         }
       }
@@ -2272,6 +2302,16 @@
         }
       }
     },
+    "Read Steps Aloud" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire les étapes à voix haute"
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "fr" : {
@@ -2512,6 +2552,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dites ce que vous avez"
+          }
+        }
+      }
+    },
+    "Say “next”, “back”, “repeat”, “start the timer” or “how much butter?”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites « suivant », « retour », « répète », « lance le minuteur » ou « combien de beurre ? »"
           }
         }
       }
@@ -3229,6 +3279,26 @@
         }
       }
     },
+    "This is the first step." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est la première étape."
+          }
+        }
+      }
+    },
+    "This is the last step." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est la dernière étape."
+          }
+        }
+      }
+    },
     "This isn't a chat ID." : {
       "localizations" : {
         "fr" : {
@@ -3317,6 +3387,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minuteur lancé"
+          }
+        }
+      }
+    },
+    "Timer started: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuteur lancé : %@"
           }
         }
       }
@@ -3435,12 +3515,32 @@
         }
       }
     },
-    "Voice input isn't available on this device or in your language. Type your ingredients." : {
+    "Voice Control" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La saisie vocale n’est pas disponible sur cet appareil ou dans votre langue. Écrivez vos ingrédients."
+            "value" : "Commande vocale"
+          }
+        }
+      }
+    },
+    "Voice control could not be started" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La commande vocale n’a pas pu démarrer"
+          }
+        }
+      }
+    },
+    "Voice input isn't available on this device or in your language." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La saisie vocale n’est pas disponible sur cet appareil ou dans votre langue."
           }
         }
       }
@@ -3483,16 +3583,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Largeur"
-          }
-        }
-      }
-    },
-    "Wink right for next, left for back, and raise your eyebrows to start the step's timer" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clignez de l’œil droit pour avancer, du gauche pour revenir, et levez les sourcils pour lancer le minuteur de l’étape"
           }
         }
       }

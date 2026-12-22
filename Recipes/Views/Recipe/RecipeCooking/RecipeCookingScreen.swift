@@ -14,10 +14,14 @@ struct RecipeCookingScreen: View {
   @Binding var currentStep: Int
 
   @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
+  @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
+    TemperatureScale.isFahrenheitFirstByDefault
+  @Environment(\.scenePhase) private var scenePhase
   @State private var checkedIngredients: Set<RecipeIngredient.ID> = []
   @State private var showsIngredients = false
   @State private var showsTimers = false
   @State private var faceTracking = FaceTrackingManager()
+  @State private var voice = CookingVoice()
 
   private var instructions: [RecipeInstruction] { recipeDetails.instructions }
 
@@ -59,10 +63,8 @@ struct RecipeCookingScreen: View {
           ToolbarItem(placement: .cancellationAction) {
             Button(role: .close) { AppRouter.shared.closeCookingScreen() }
           }
-          if FaceTrackingManager.isSupported {
-            ToolbarItem(placement: .primaryAction) { handsFreeButton }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-          }
+          ToolbarItem(placement: .primaryAction) { handsFreeMenu }
+          ToolbarSpacer(.fixed, placement: .primaryAction)
           ToolbarItemGroup(placement: .primaryAction) {
             timersButton
             Button("Ingredients", systemImage: "list.bullet") {
@@ -102,6 +104,15 @@ struct RecipeCookingScreen: View {
     .onDisappear {
       UIApplication.shared.isIdleTimerDisabled = false
       faceTracking.stop()
+      Task { await voice.stop() }
+    }
+    .onChange(of: step.wrappedValue) { if voice.readsSteps { readStep() } }
+    .onChange(of: scenePhase) { _, phase in
+      switch phase {
+      case .background: Task { await voice.suspend() }
+      case .active: Task { await voice.resume() }
+      default: break
+      }
     }
   }
 
@@ -162,35 +173,115 @@ struct RecipeCookingScreen: View {
       .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
     ToastManager.shared.show(
       icon: "timer", title: "Timer started", subtitle: LocalizedStringKey(duration), tint: .accent)
+    // Whoever cooks by voice may not see the screen.
+    if voice.isListening { voice.answer(String(localized: "Timer started: \(duration)")) }
   }
 
   // MARK: - Hands-free mode
 
-  /// Turns on winking to change steps, opening the mouth to show the ingredients, and raising the
-  /// eyebrows to start the step's timer. On its own in the toolbar, and green while on.
-  private var handsFreeButton: some View {
-    Button {
-      withAnimation(.snappy) {
-        if faceTracking.isTracking {
-          faceTracking.stop()
-        } else {
-          faceTracking.start(onGesture: handle)
-          ToastManager.shared.show(
-            icon: "hand.raised.fill", title: "Hands-free",
-            subtitle: "Wink to change step, raise your eyebrows for its timer", tint: .green)
-        }
+  /// The ways to cook without touching the screen. On its own in the toolbar, and green while one
+  /// is on.
+  private var handsFreeMenu: some View {
+    let isOn = faceTracking.isTracking || voice.isListening || voice.readsSteps
+    return Menu {
+      Toggle("Read Steps Aloud", systemImage: "speaker.wave.2", isOn: readsSteps)
+      Toggle("Voice Control", systemImage: "mic", isOn: usesVoiceControl)
+      if FaceTrackingManager.isSupported {
+        Toggle("Face Gestures", systemImage: "face.smiling", isOn: usesGestures)
       }
     } label: {
-      Label(
-        "Hands-free", systemImage: faceTracking.isTracking ? "hand.raised.fill" : "hand.raised"
-      )
-      .symbolEffect(.pulse, isActive: faceTracking.isTracking)
+      Label("Hands-free", systemImage: isOn ? "hand.raised.fill" : "hand.raised")
+        .symbolEffect(.pulse, isActive: faceTracking.isTracking || voice.isListening)
+        .foregroundStyle(isOn ? Color.green : .primary)
     }
-    .foregroundStyle(faceTracking.isTracking ? Color.green : .primary)
+    .tint(isOn ? .green : nil)
     .accessibilityLabel("Hands-free")
-    .accessibilityValue(faceTracking.isTracking ? Text("On") : Text("Off"))
-    .accessibilityHint("Wink right for next, left for back, and raise your eyebrows to start the step's timer")
-    .sensoryFeedback(.selection, trigger: faceTracking.isTracking)
+    .accessibilityValue(isOn ? Text("On") : Text("Off"))
+    .sensoryFeedback(.selection, trigger: isOn)
+  }
+
+  private var readsSteps: Binding<Bool> {
+    Binding {
+      voice.readsSteps
+    } set: {
+      voice.readsSteps = $0
+      if $0 { readStep() } else { voice.stopSpeaking() }
+    }
+  }
+
+  private var usesVoiceControl: Binding<Bool> {
+    Binding {
+      voice.isListening
+    } set: { isOn in
+      Task {
+        guard isOn else { return await voice.stopListening() }
+        do {
+          let hints = recipeDetails.ingredients.map(\.text.ingredientName)
+          try await voice.startListening(hints: hints, onCommand: handle)
+          ToastManager.shared.show(
+            icon: "mic.fill", title: "Listening",
+            subtitle: "Say “next”, “back”, “repeat”, “start the timer” or “how much butter?”",
+            tint: .green, duration: 5)
+        } catch {
+          ToastManager.shared.show(
+            icon: "exclamationmark.triangle.fill", title: "Voice control could not be started",
+            subtitle: LocalizedStringKey(error.localizedDescription), tint: .red, duration: 4)
+        }
+      }
+    }
+  }
+
+  /// Winking to change steps, opening the mouth to show the ingredients, and raising the eyebrows
+  /// to start the step's timer.
+  private var usesGestures: Binding<Bool> {
+    Binding {
+      faceTracking.isTracking
+    } set: { isOn in
+      withAnimation(.snappy) {
+        guard isOn else { return faceTracking.stop() }
+        faceTracking.start(onGesture: handle)
+        ToastManager.shared.show(
+          icon: "hand.raised.fill", title: "Hands-free",
+          subtitle: "Wink to change step, raise your eyebrows for its timer", tint: .green)
+      }
+    }
+  }
+
+  private func readStep() {
+    let index = step.wrappedValue
+    guard instructions.indices.contains(index) else { return }
+    let text = recipeDetails.stepTexts(scaledBy: scaleFactor, metric: showsMetric)[index]
+      .shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric)
+    voice.speak(text, in: recipeDetails.spokenLanguage)
+  }
+
+  private func handle(_ command: VoiceCommand) {
+    switch command {
+    case .next where step.wrappedValue < instructions.count - 1:
+      withAnimation { step.wrappedValue += 1 }
+    case .next:
+      voice.answer(String(localized: "This is the last step."))
+    case .back where step.wrappedValue > 0:
+      withAnimation { step.wrappedValue -= 1 }
+    case .back:
+      voice.answer(String(localized: "This is the first step."))
+    case .repeatStep:
+      readStep()
+    case .startTimer:
+      startStepTimer()
+    case .quiet:
+      voice.stopSpeaking()
+    case .amount(let food):
+      let amounts = recipeDetails.amounts(of: food, scaledBy: scaleFactor, metric: showsMetric)
+      if amounts.isEmpty {
+        voice.answer(String(localized: "I can't find that in the ingredients."))
+      } else {
+        let text = amounts.formatted(.list(type: .and))
+        voice.speak(text, in: recipeDetails.spokenLanguage)
+        ToastManager.shared.show(
+          icon: "scalemass", title: LocalizedStringKey(text), tint: .accent, duration: 4)
+      }
+    }
   }
 
   private func handle(_ gesture: FaceTrackingManager.Gesture) {
@@ -216,6 +307,9 @@ struct RecipeCookingScreen: View {
       let time = instructions[index].text.detectTimes().first
     else {
       ToastManager.shared.show(icon: "timer", title: "No time in this step to start a timer for")
+      if voice.isListening {
+        voice.answer(String(localized: "No time in this step to start a timer for"))
+      }
       return
     }
     startTimer(seconds: time.totalSeconds, step: index)

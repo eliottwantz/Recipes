@@ -17,6 +17,13 @@ final class SpeechRecognizer {
     case downloading(Progress)
   }
 
+  enum Purpose {
+    case dictation
+    /// Listens until stopped, while the app can speak. Each transcript replaces the previous one,
+    /// until a final one.
+    case commands(hints: [String], onTranscript: (_ transcript: String, _ isFinal: Bool) -> Void)
+  }
+
   private(set) var state = State.idle
   /// What was said since the last start, including words that may still change.
   var transcript: String { finalText + provisionalText }
@@ -27,13 +34,13 @@ final class SpeechRecognizer {
   @ObservationIgnored private var analyzer: SpeechAnalyzer?
   @ObservationIgnored private var results: Task<Void, any Error>?
 
-  func start() async throws {
+  func start(for purpose: Purpose = .dictation) async throws {
     guard case .idle = state else { return }
     state = .preparing
     finalText = ""
     provisionalText = ""
     do {
-      try await prepareAndListen()
+      try await prepareAndListen(for: purpose)
       state = .listening
     } catch {
       await tearDown()
@@ -51,7 +58,7 @@ final class SpeechRecognizer {
     await tearDown()
   }
 
-  private func prepareAndListen() async throws {
+  private func prepareAndListen(for purpose: Purpose) async throws {
     guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) else {
       throw SpeechError.unsupportedLanguage
     }
@@ -59,8 +66,10 @@ final class SpeechRecognizer {
       throw SpeechError.microphoneDenied
     }
 
+    var reportingOptions: Set<SpeechTranscriber.ReportingOption> = [.volatileResults]
+    if case .commands = purpose { reportingOptions.insert(.fastResults) }
     let transcriber = SpeechTranscriber(
-      locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults],
+      locale: locale, transcriptionOptions: [], reportingOptions: reportingOptions,
       attributeOptions: [])
     if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
       state = .downloading(request.progress)
@@ -76,7 +85,9 @@ final class SpeechRecognizer {
     results = Task {
       for try await result in transcriber.results {
         let text = String(result.text.characters)
-        if result.isFinal {
+        if case .commands(_, let onTranscript) = purpose {
+          onTranscript(text, result.isFinal)
+        } else if result.isFinal {
           finalText += text
           provisionalText = ""
         } else {
@@ -85,13 +96,30 @@ final class SpeechRecognizer {
       }
     }
 
+    if case .commands(let hints, _) = purpose {
+      let context = AnalysisContext()
+      context.contextualStrings = [.general: hints]
+      try await analyzer.setContext(context)
+    }
+
     let (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
     try await analyzer.start(inputSequence: stream)
 
     let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.record, mode: .measurement)
+    let canSpeak =
+      switch purpose {
+      case .dictation: false
+      case .commands: true
+      }
+    if canSpeak {
+      try session.setCategory(
+        .playAndRecord, mode: .default,
+        options: [.defaultToSpeaker, .allowBluetoothHFP, .mixWithOthers])
+    } else {
+      try session.setCategory(.record, mode: .measurement)
+    }
     _ = try await session.activate()
-    microphone = try AudioEngineController(format: format, input: input)
+    microphone = try AudioEngineController(format: format, input: input, cancelsEcho: canSpeak)
   }
 
   private func tearDown() async {
@@ -113,7 +141,7 @@ enum SpeechError: LocalizedError {
   var errorDescription: String? {
     switch self {
     case .unsupportedLanguage:
-      String(localized: "Voice input isn't available on this device or in your language. Type your ingredients.")
+      String(localized: "Voice input isn't available on this device or in your language.")
     case .microphoneDenied:
       String(localized: "Allow the microphone for this app in the Settings app to use voice input.")
     case .noMicrophone:

@@ -13,9 +13,18 @@ final class AudioEngineController {
   private let engine = AVAudioEngine()
   private let input: AsyncStream<AnalyzerInput>.Continuation
 
-  init(format: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation) throws {
+  /// - Parameter cancelsEcho: Whether to leave out what the device itself plays.
+  init(
+    format: AVAudioFormat, input: AsyncStream<AnalyzerInput>.Continuation, cancelsEcho: Bool = false
+  ) throws {
     self.input = input
     let microphone = engine.inputNode
+    if cancelsEcho {
+      // Changes the microphone's format, so before reading it.
+      try microphone.setVoiceProcessingEnabled(true)
+      microphone.voiceProcessingOtherAudioDuckingConfiguration = .init(
+        enableAdvancedDucking: true, duckingLevel: .min)
+    }
     let microphoneFormat = microphone.outputFormat(forBus: 0)
     // The format is empty when there is no usable microphone.
     guard microphoneFormat.sampleRate > 0,
