@@ -67,6 +67,17 @@ struct StepAmountTests {
         == ["Fry the chicken (454 g) (10 minutes)."])
   }
 
+  @Test(arguments: [
+    ("Heat the oil (30 ml) and garlic (2 cloves).", ["30 ml", "2 cloves"]),
+    ("Beat the eggs (4) with 1 1/2 cups sugar.", ["4", "1 1/2 cups"]),
+    ("Fry the chicken (454 g) (10 minutes).", ["454 g"]),
+    ("Bake for 10 minutes at 180°C (356°F) in a 9-inch pan.", []),
+    ("Ajouter 2 c. à s. d'huile, puis cuire 5 min.", ["2 c. à s."]),
+  ])
+  func findsTheAmountsToColor(step: String, expected: [String]) {
+    #expect(step.amountRanges().map { String(step[$0]) } == expected)
+  }
+
   @Test func onlyAddsItToTheFirstMention() {
     #expect(
       steps(["8 oz mushrooms"], ["Fry the mushrooms.", "Fold in the mushrooms."])

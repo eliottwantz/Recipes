@@ -129,6 +129,22 @@ extension String {
       .showingBothTemperatures(fahrenheitFirst: fahrenheitFirst)
   }
 
+  /// Where a step says how much of something to use: "120 g", or "(4)" and "(2 cloves)" after an
+  /// ingredient's name.
+  func amountRanges() -> [Range<String.Index>] {
+    let times = detectTimes().map(\.range)
+    let whole = NSRange(startIndex..., in: self)
+    let measured = Self.amountInText.matches(in: self, range: whole).map(\.range)
+    let counted = Self.countInParentheses.matches(in: self, range: whole)
+      .map { $0.range(withName: "count") }
+    return Set((measured + counted).compactMap { Range($0, in: self) })
+      .filter { range in !times.contains { $0.overlaps(range) } }
+      .sorted { $0.lowerBound < $1.lowerBound }
+  }
+
+  private static let countInParentheses = try! NSRegularExpression(
+    pattern: #"(?<=\p{L}\s)\((?<count>\#(Quantity.pattern)(?:\s\p{L}+)?)\)"#)
+
   private static let amountInText = try! NSRegularExpression(
     pattern: #"(?<![\p{L}\p{N}]|[.,/⁄½⅓⅔¼¾-])"# + IngredientPattern.amountWithUnit,
     options: .caseInsensitive)

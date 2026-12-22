@@ -260,7 +260,8 @@ private struct StepsSection: View {
             .frame(minWidth: 26, minHeight: 26)
             .background(.tint, in: .circle)
             .accessibilityLabel("Step \(index + 1)")
-          Text(texts[index].shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric))
+          StepText(
+            text: texts[index].shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric))
         }
         .detailCard()
       }

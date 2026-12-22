@@ -271,12 +271,11 @@ private struct CookingStepPage: View {
         .foregroundStyle(.secondary)
         .textCase(.uppercase)
 
-        HighlightedTimeText(
+        StepText(
           text: text.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric),
-          font: .system(.largeTitle, weight: .bold)
-        ) {
-          onTimeTap($0)
-        }
+          onTimeTap: onTimeTap
+        )
+        .font(.system(.largeTitle, weight: .bold))
         .frame(maxWidth: .infinity, alignment: .leading)
 
         if !ingredients.isEmpty {
