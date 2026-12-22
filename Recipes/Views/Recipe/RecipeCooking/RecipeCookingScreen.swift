@@ -13,6 +13,7 @@ struct RecipeCookingScreen: View {
   let scaleFactor: Double
   @Binding var currentStep: Int
 
+  @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
   @State private var checkedIngredients: Set<RecipeIngredient.ID> = []
   @State private var showsIngredients = false
   @State private var showsTimers = false
@@ -107,11 +108,13 @@ struct RecipeCookingScreen: View {
   // MARK: - Steps
 
   private var pages: some View {
-    TabView(selection: step) {
+    let texts = recipeDetails.stepTexts(scaledBy: scaleFactor, metric: showsMetric)
+    return TabView(selection: step) {
       ForEach(Array(instructions.enumerated()), id: \.element.id) { index, instruction in
         Tab(value: index) {
           CookingStepPage(
             number: index + 1, count: instructions.count, instruction: instruction,
+            text: texts[index],
             ingredients: recipeDetails.ingredients(usedIn: instruction), scaleFactor: scaleFactor,
             checkedIDs: $checkedIngredients
           ) { time in
@@ -242,6 +245,8 @@ private struct CookingStepPage: View {
   let number: Int
   let count: Int
   let instruction: RecipeInstruction
+  /// The instruction's text with the amounts of its ingredients.
+  let text: String
   let ingredients: [RecipeIngredient]
   let scaleFactor: Double
   @Binding var checkedIDs: Set<RecipeIngredient.ID>
@@ -267,7 +272,7 @@ private struct CookingStepPage: View {
         .textCase(.uppercase)
 
         HighlightedTimeText(
-          text: instruction.text.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric),
+          text: text.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric),
           font: .system(.largeTitle, weight: .bold)
         ) {
           onTimeTap($0)

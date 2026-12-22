@@ -78,7 +78,7 @@ struct RecipeDetailView: View {
         IngredientsSection(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
           .transition(.opacity)
       case .steps where !recipeDetails.instructions.isEmpty:
-        StepsSection(instructions: recipeDetails.instructions)
+        StepsSection(recipeDetails: recipeDetails, scaleFactor: scaleFactor)
           .transition(.opacity)
       default:
         EmptyView()
@@ -231,13 +231,16 @@ private struct RecipeHero: View {
 
 /// The numbered steps, with a heading where each part of the recipe starts.
 private struct StepsSection: View {
-  let instructions: [RecipeInstruction]
+  let recipeDetails: RecipeDetails
+  let scaleFactor: Double
 
   @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
     TemperatureScale.isFahrenheitFirstByDefault
   @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
 
   var body: some View {
+    let instructions = recipeDetails.instructions
+    let texts = recipeDetails.stepTexts(scaledBy: scaleFactor, metric: showsMetric)
     VStack(alignment: .leading, spacing: 12) {
       ForEach(Array(instructions.enumerated()), id: \.element.id) { index, step in
         if let section = step.section, index == 0 || instructions[index - 1].section != section {
@@ -253,7 +256,7 @@ private struct StepsSection: View {
             .frame(minWidth: 26, minHeight: 26)
             .background(.tint, in: .circle)
             .accessibilityLabel("Step \(index + 1)")
-          Text(step.text.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric))
+          Text(texts[index].shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric))
         }
         .detailCard()
       }

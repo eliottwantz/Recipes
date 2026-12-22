@@ -1,0 +1,254 @@
+import Foundation
+
+extension RecipeDetails {
+  /// The text of each step with the amount of every ingredient it adds: "Add the flour (240 g)".
+  ///
+  /// A wrong amount is worse than none, so an ingredient only gets one where it's first mentioned,
+  /// and none at all when the recipe splits it between steps or when the name could mean two of
+  /// the ingredients.
+  func stepTexts(scaledBy scale: Double = 1, metric: Bool) -> [String] {
+    let names = ingredients.map { IngredientName($0.text) }
+    let steps = instructions.map { StepWords($0.text) }
+    var split = Set(names.indices.filter { names[$0].isDivided })
+    var insertions: [Int: (step: Int, position: String.Index)] = [:]
+
+    for (stepIndex, step) in steps.enumerated() {
+      for mention in step.mentions(of: names) {
+        if mention.isPart {
+          split.insert(mention.ingredient)
+        } else if insertions[mention.ingredient] == nil {
+          insertions[mention.ingredient] = (stepIndex, mention.end)
+        }
+      }
+    }
+
+    var texts = instructions.map(\.text)
+    // From the end, so that the earlier positions stay right.
+    for (ingredient, insertion) in insertions.sorted(by: { $0.value.position > $1.value.position })
+    where !split.contains(ingredient) {
+      guard let amount = names[ingredient].amount(scaledBy: scale, metric: metric) else { continue }
+      let text = steps[insertion.step].text
+      let offset = text.utf16.distance(from: text.startIndex, to: insertion.position)
+      let position = String.Index(utf16Offset: offset, in: texts[insertion.step])
+      texts[insertion.step].insert(contentsOf: " (\(amount))", at: position)
+    }
+    return texts
+  }
+}
+
+/// What an ingredient is called, apart from its amount and preparation.
+private struct IngredientName {
+  private let ingredient: String
+  /// "cloves" in "2 cloves garlic", for amounts that need it to make sense.
+  private var countNoun: String?
+  let words: [String]
+  /// The word a step can shorten the name to: "oil" for "olive oil", but not "olive".
+  private var head: String?
+  /// Foods whose weight is known are also known by their exact name.
+  private let isKnownFood: Bool
+  let isDivided: Bool
+
+  init(_ ingredient: String) {
+    self.ingredient = ingredient
+    let folded = ingredient.lowercased().folding(options: .diacriticInsensitive, locale: nil)
+    isDivided = folded.contains(/\b(?:divided|separated|divise|separe|plus (?:more|extra)|en plus)/)
+
+    let parsed = ingredient.parseIngredient()
+    let rest = parsed.quantityUnitRange.map { String(ingredient[$0.upperBound...]) } ?? ingredient
+    let name = rest.replacing(/\([^)]*\)/, with: " ").prefix { !",;:".contains($0) }
+    isKnownFood = FoodMeasure(foodAfterAmount: String(name)) != nil
+
+    var tokens = Word.all(in: String(name))
+    if let end = tokens.firstIndex(where: { Self.endsName.contains($0.folded) }) {
+      tokens.removeSubrange(end...)
+    }
+    if let first = tokens.first, Word.countNouns.contains(first.stem) {
+      countNoun = first.text
+      tokens.removeFirst()
+    } else if tokens.count > 1, let last = tokens.last, Word.countNouns.contains(last.stem) {
+      countNoun = last.text
+      tokens.removeLast()
+    }
+    let isFrench = String(name).contains(/(?i)\b(?:de|du|des|à|au)\s|\bd['’]/)
+    words = tokens.filter { !$0.isConnector }.map(\.stem)
+    let meaningful = words.filter { !Word.vague.contains($0) }
+    head = isFrench ? meaningful.first : meaningful.last
+  }
+
+  /// Whether these words of a step are this ingredient, rather than another that shares a word.
+  func isMeant(by mentioned: [String]) -> Bool {
+    let meaningful = mentioned.filter { !Word.vague.contains($0) }
+    guard let head, !meaningful.isEmpty else { return false }
+    if Word.genericHeads.contains(head), meaningful.count < 2, words.count > 1 { return false }
+    return meaningful.contains(head) || !isKnownFood
+  }
+
+  func amount(scaledBy scale: Double, metric: Bool) -> String? {
+    if metric, let amount = ingredient.metricAmount(scaledBy: scale) { return amount.text }
+    let scaled = ingredient.parseIngredient().scaled(by: scale)
+    guard let range = scaled.parseIngredient().quantityUnitRange else { return nil }
+    let amount = scaled[range].trimmingCharacters(in: .whitespaces)
+    return countNoun.map { "\(amount) \($0)" } ?? amount
+  }
+
+  private static let endsName: Set = [
+    "for", "at", "to", "in", "into", "with", "from", "or", "plus", "cut", "pour", "ou", "avec",
+    "dans", "coupe", "coupes", "coupee", "coupees",
+  ]
+}
+
+private struct Word {
+  let text: String
+  let range: Range<String.Index>
+  let folded: String
+  let stem: String
+
+  var isConnector: Bool { Self.connectors.contains(folded) }
+
+  static func all(in text: String) -> [Word] {
+    text.matches(of: /\p{L}+/).map { match in
+      let folded = match.output.lowercased().folding(options: .diacriticInsensitive, locale: nil)
+        .replacing("œ", with: "oe")
+      return Word(
+        text: String(match.output), range: match.range, folded: folded, stem: stem(folded))
+    }
+  }
+
+  private static func stem(_ word: String) -> String {
+    if word.hasSuffix("oes"), word.count > 4 { return String(word.dropLast(2)) }
+    if word.hasSuffix("eaux") { return String(word.dropLast()) }
+    if word == "leaves" { return "leaf" }
+    return word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss")
+      ? String(word.dropLast()) : word
+  }
+
+  static let connectors: Set = ["of", "the", "a", "de", "d", "du", "des", "la", "le", "les", "l", "au", "aux"]
+
+  static let countNouns: Set = [
+    "clove", "slice", "can", "tin", "jar", "packet", "package", "bunch", "handful", "sprig",
+    "pinch", "stalk", "head", "piece", "leaf", "gousse", "tranche", "boite", "pot", "sachet",
+    "paquet", "botte", "bouquet", "poignee", "brin", "branche", "pincee", "morceau", "feuille",
+  ]
+  /// Words that describe an ingredient, and so don't name it by themselves.
+  static let vague: Set = [
+    "white", "red", "green", "black", "yellow", "brown", "dry", "dried", "whole", "ground",
+    "grated", "warm", "hot", "cold", "fresh", "freshly", "large", "small", "medium", "room",
+    "temperature", "unsalted", "salted", "plain", "purpose", "all", "extra", "virgin", "ripe",
+    "chopped", "minced", "sliced", "diced", "crushed", "cooked", "raw", "boneless", "skinless",
+    "blanc", "blanche", "rouge", "vert", "verte", "noir", "jaune", "roux", "sec", "seche",
+    "chaud", "froid", "rape", "moulu", "frai", "fraiche", "gros", "grosse", "petit", "petite",
+    "hache", "entier", "doux", "mou", "fondu", "vierge",
+  ]
+  /// Alone, these usually mean what's being made: "simmer the sauce" isn't about the fish sauce.
+  static let genericHeads: Set = [
+    "sauce", "paste", "powder", "seed", "flake", "extract", "juice", "mix", "stock", "zest",
+    "pate", "poudre", "graine", "extrait", "jus", "zeste", "water", "eau",
+  ]
+}
+
+/// The words of a step, to find ingredients in.
+private struct StepWords {
+  struct Mention {
+    let ingredient: Int
+    let end: String.Index
+    /// Whether it's only some of it, such as "half the butter" or "2 tbsp of the butter".
+    let isPart: Bool
+  }
+
+  let text: String
+  private let words: [Word]
+
+  init(_ text: String) {
+    self.text = text
+    words = Word.all(in: text)
+  }
+
+  func mentions(of names: [IngredientName]) -> [Mention] {
+    var mentions: [Mention] = []
+    var start = 0
+    while start < words.count {
+      let found = names.indices.compactMap { index -> (ingredient: Int, end: Int, share: Double)? in
+        let name = names[index]
+        let end = endOfRun(from: start, in: name.words)
+        let run = words[start..<end].filter { !$0.isConnector }.map(\.stem)
+        guard !run.isEmpty, name.isMeant(by: run) else { return nil }
+        return (index, end, Double(Set(run).count) / Double(Set(name.words).count))
+      }
+      guard let longest = found.map(\.end).max() else {
+        start += 1
+        continue
+      }
+      let candidates = found.filter { $0.end == longest }
+      let share = candidates.map(\.share).max()!
+      let best = candidates.filter { $0.share == share }
+      if best.count == 1, let mention = mention(of: best[0].ingredient, start..<longest) {
+        mentions.append(mention)
+      }
+      start = longest
+    }
+    return mentions
+  }
+
+  /// Follows the words of a name, through a connector as in "huile d'olive".
+  private func endOfRun(from start: Int, in name: [String]) -> Int {
+    guard name.contains(words[start].stem) else { return start }
+    var end = start
+    var index = start
+    while index < words.count, index == start || isAdjacent(index - 1, index) {
+      if name.contains(words[index].stem) {
+        end = index + 1
+      } else if !words[index].isConnector {
+        break
+      }
+      index += 1
+    }
+    return end
+  }
+
+  private func mention(of ingredient: Int, _ run: Range<Int>) -> Mention? {
+    var end = run.upperBound
+    if end < words.count, isAdjacent(end - 1, end) {
+      let next = words[end].stem
+      if Word.countNouns.contains(next) { end += 1 }
+      if Self.otherFoods.contains(next) { return nil }
+      if Self.parts.contains(next) {
+        return Mention(ingredient: ingredient, end: words[end - 1].range.upperBound, isPart: true)
+      }
+    }
+
+    // Up to the punctuation before it.
+    let before = text[..<words[run.lowerBound].range.lowerBound]
+    let clause = before.suffix(while: { !",;:.!?()".contains($0) })
+      .lowercased().folding(options: .diacriticInsensitive, locale: nil)
+    if clause.contains(/\b(?:mixture|melange)\s+(?:of|de)\s+$/) { return nil }
+    return Mention(
+      ingredient: ingredient, end: words[end - 1].range.upperBound,
+      isPart: clause.contains(Self.partBefore) || clause.contains(Self.amountBefore))
+  }
+
+  private func isAdjacent(_ first: Int, _ second: Int) -> Bool {
+    text[words[first].range.upperBound..<words[second].range.lowerBound]
+      .allSatisfy { $0.isWhitespace || "-'’".contains($0) }
+  }
+
+  /// After an ingredient's name, these make it something else: "tomato sauce", "flour mixture".
+  private static let otherFoods: Set = [
+    "mixture", "sauce", "paste", "soup", "broth", "stock", "powder", "oil", "butter", "bread",
+    "milk", "cream", "dough", "batter", "base", "wash", "syrup", "water",
+  ]
+  private static let parts: Set = ["yolk", "white", "zest", "juice", "peel", "rind"]
+
+  private static var partBefore: Regex<Substring> {
+    /\b(?:half|third|quarter|some|remaining|rest|reserved|more|additional|another|little|bit|few|each|moitie|tiers|quart|reste|restante?s?|peu|jaunes?|blancs?|zeste|jus)(?:\s+(?:of|the|de|du|des|la|le|les|with)\b|\s+d['’]|\s+\p{L}+)?\s*(?:(?:the|la|le|les)\s+)?(?:l['’])?$/
+  }
+  private static var amountBefore: Regex<Substring> {
+    /[\d½⅓⅔¼¾⅛](?!\d|\s*(?:min|sec|h\b|hour|heure|°|deg))(?:\s*\p{L}+\.?){0,2}\s*(?:(?:of|the|de|du|des|la|le|les)\s+)*(?:[dl]['’])?$/
+  }
+}
+
+extension StringProtocol {
+  /// The end of the text, as long as every character matches.
+  fileprivate func suffix(while predicate: (Character) -> Bool) -> SubSequence {
+    self[(lastIndex { !predicate($0) }.map(index(after:)) ?? startIndex)...]
+  }
+}

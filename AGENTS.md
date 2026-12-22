@@ -12,6 +12,7 @@ Read [README.md](README.md) first. It covers the environments, releasing and the
   - `RecipesTests`: the tests.
 - `Shared/` holds code used by the app and the share extension. The widget only gets a few files from it, listed as membership exceptions in the project.
 - The Cloudflare Worker that receives recipes from Muse is in `worker/`. See [worker/README.md](worker/README.md).
+- Planned features are in [TODO.md](TODO.md). Remove one from it when it's built.
 - Use `mise run build`, `mise run test` and `mise run check`. `mise tasks` lists the rest.
 
 ## The Xcode project
