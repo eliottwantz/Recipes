@@ -56,12 +56,43 @@ struct StepAmountTests {
     #expect(steps([ingredient], [step]).map { $0.contains("(") } == [false])
   }
 
+  @Test(arguments: [
+    ("4 tbsp butter", "Melt 2 tbsp butter.", "Melt 4 tbsp butter."),
+    ("4 tbsp butter", "Melt 2 tbsp of the butter.", "Melt 4 tbsp of the butter."),
+    ("4 tbsp butter", "Melt the butter (4 tbsp).", "Melt the butter (8 tbsp)."),
+    ("2 cups basil", "Add 1 cup plus 2 tbsp basil.", "Add 2 cup plus 4 tbsp basil."),
+    ("340 g mushrooms", "Add 340 g (12 oz) mushrooms.", "Add 680 g (24 oz) mushrooms."),
+    ("4 eggs", "Beat 2 large eggs.", "Beat 4 large eggs."),
+    ("4 eggs", "Beat the eggs (4).", "Beat the eggs (8)."),
+    ("2 c. à s. d'huile", "Chauffer 1 c. à s. d'huile.", "Chauffer 2 c. à s. d'huile."),
+    ("Salt", "Add 1 cup water and stir.", "Add 2 cup water and stir."),
+    ("4 cups broth", "Add 1 cup broth at a time.", "Add 1 cup broth at a time."),
+    ("1 cup cheese", "Top each with 1 tbsp cheese.", "Top each with 1 tbsp cheese."),
+    ("Salt", "Fill a 2 L pot and cook for 5 minutes.", "Fill a 2 L pot and cook for 5 minutes."),
+    (
+      "2 tbsp butter", "Bake for 10 minutes in butter at 180°C.",
+      "Bake for 10 minutes in butter (4 tbsp) at 180°C."
+    ),
+  ])
+  func scalesAmountsInTheStep(ingredient: String, step: String, expected: String) {
+    #expect(steps([ingredient], [step], scale: 2, metric: false) == [expected])
+  }
+
+  @Test func anotherIngredientsAmountDoesNotCount() {
+    #expect(
+      steps(["2 tbsp oil", "340 g mushrooms"], ["Heat 2 tbsp oil and the mushrooms."])
+        == ["Heat 2 tbsp oil and the mushrooms (340 g)."])
+  }
+
   @Test func doesNotRepeatAnAmountTheStepAlreadyGives() {
     #expect(
       steps(["340 g (12 oz) mushrooms"], ["Add the mushrooms (340 g)."])
         == ["Add the mushrooms (340 g)."])
     #expect(
       steps(["340 g (12 oz) mushrooms"], ["Add the mushrooms."]) == ["Add the mushrooms (340 g)."])
+    #expect(
+      steps(["340 g mushrooms"], ["Add 340 g (12 oz) mushrooms."])
+        == ["Add 340 g (12 oz) mushrooms."])
     #expect(
       steps(["1 lb chicken"], ["Fry the chicken (10 minutes)."])
         == ["Fry the chicken (454 g) (10 minutes)."])

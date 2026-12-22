@@ -12,20 +12,22 @@ struct IngredientsSection: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      HStack {
-        ServingsStepper(servings: recipeDetails.recipe.servings, scaleFactor: $scaleFactor)
-        Spacer()
-        if scaleFactor != 1 {
-          Button("Reset") { withAnimation(.snappy) { scaleFactor = 1 } }
-            .font(.subheadline.weight(.semibold))
-            .transition(.opacity)
+      ViewThatFits(in: .horizontal) {
+        HStack {
+          stepper
+          Spacer()
+          resetButton
+          copyButton
         }
-        Button("Copy ingredients", systemImage: "doc.on.doc", action: copy)
-          .labelStyle(.iconOnly)
-          .font(.body.weight(.semibold))
-          .frame(width: 40, height: 40)
-          .glassEffect(.regular.interactive(), in: .circle)
-          .sensoryFeedback(.success, trigger: copies)
+        // For large text.
+        VStack(alignment: .leading) {
+          HStack {
+            stepper
+            Spacer()
+            copyButton
+          }
+          resetButton
+        }
       }
 
       VStack(alignment: .leading, spacing: 0) {
@@ -50,6 +52,28 @@ struct IngredientsSection: View {
         ingredient: ingredient.text, servings: recipeDetails.recipe.servings,
         scaleFactor: $scaleFactor)
     }
+  }
+
+  private var stepper: some View {
+    ServingsStepper(servings: recipeDetails.recipe.servings, scaleFactor: $scaleFactor)
+  }
+
+  @ViewBuilder private var resetButton: some View {
+    if scaleFactor != 1 {
+      Button("Reset") { withAnimation(.snappy) { scaleFactor = 1 } }
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .transition(.opacity)
+    }
+  }
+
+  private var copyButton: some View {
+    Button("Copy ingredients", systemImage: "doc.on.doc", action: copy)
+      .labelStyle(.iconOnly)
+      .font(.body.weight(.semibold))
+      .frame(width: 40, height: 40)
+      .glassEffect(.regular.interactive(), in: .circle)
+      .sensoryFeedback(.success, trigger: copies)
   }
 
   @ViewBuilder private func row(_ ingredient: RecipeIngredient) -> some View {
@@ -85,21 +109,28 @@ private struct ServingsStepper: View {
   let servings: Int
   @Binding var scaleFactor: Double
 
-  private var scaledServings: Int { max(1, Int((Double(servings) * scaleFactor).rounded())) }
+  /// Not always whole after scaling to an ingredient. Rounded to undo the division by the servings.
+  private var exactServings: Double { (Double(servings) * scaleFactor * 1000).rounded() / 1000 }
 
   private var value: Text {
-    servings > 0
-      ? Text("\(scaledServings) servings")
-      : Text("× \(scaleFactor.formatted(.number.precision(.fractionLength(0...1))))")
+    let whole = Int(exactServings.rounded())
+    return if servings == 0 || whole == 0 {
+      Text("× \(scaleFactor.formatted(.number.precision(.fractionLength(0...2))))")
+    } else if exactServings == Double(whole) {
+      Text("\(whole) servings")
+    } else {
+      Text("≈ \(whole) servings")
+    }
   }
 
-  private var canDecrease: Bool { servings > 0 ? scaledServings > 1 : scaleFactor > 0.5 }
+  private var canDecrease: Bool { servings > 0 ? exactServings > 1 : scaleFactor > 0.5 }
 
   var body: some View {
     HStack(spacing: 4) {
       button("Fewer", systemImage: "minus", by: -1).disabled(!canDecrease)
       value
         .font(.headline.monospacedDigit())
+        .lineLimit(1)
         .contentTransition(.numericText(value: scaleFactor))
         .frame(minWidth: servings > 0 ? 104 : 56)
       button("More", systemImage: "plus", by: 1).disabled(scaleFactor >= 20)
@@ -131,7 +162,9 @@ private struct ServingsStepper: View {
   private func change(by step: Int) {
     withAnimation(.snappy) {
       if servings > 0 {
-        scaleFactor = Double(max(1, scaledServings + step)) / Double(servings)
+        // To the next whole number of servings.
+        let next = step > 0 ? exactServings.rounded(.down) + 1 : exactServings.rounded(.up) - 1
+        scaleFactor = max(1, next) / Double(servings)
       } else {
         scaleFactor = max(0.5, scaleFactor + 0.5 * Double(step))
       }

@@ -118,9 +118,57 @@ extension String {
     if metric, let amount = metricAmount(scaledBy: scale) {
       return "\(amount.text)\(amount.rest) (\(amount.original))"
     }
-    let scaled = parseIngredient().scaled(by: scale)
+    let scaled = scaledIngredient(by: scale).map { $0.amount + $0.rest } ?? self
     // For "1 (14 oz) can tomatoes".
     return metric ? scaled.showingMetricAmounts() : scaled
+  }
+
+  /// Multiplies the amount an ingredient starts with, wherever it's written: all of "1 cup plus
+  /// 2 tbsp flour", and both of "340 g (12 oz) mushrooms". The size of a can stays the same.
+  func scaledIngredient(by scale: Double) -> (amount: String, rest: String)? {
+    let first = parseIngredient()
+    guard let end = first.quantityUnitRange?.upperBound else { return nil }
+    var amount = String(self[..<end]).parseIngredient().scaled(by: scale)
+    var rest = String(self[end...])
+    guard let unit = first.unit.flatMap(KitchenUnit.init) else { return (amount, rest) }
+
+    while first.amounts.count == 1,
+      let separator = rest.prefixMatch(of: /\s*(?:(?:plus|and|et|\+|&)\s+)?/.ignoresCase())
+    {
+      let next = String(rest[separator.range.upperBound...])
+      let part = next.parseIngredient()
+      guard part.amounts.count == 1, let end = part.quantityUnitRange?.upperBound,
+        part.unit.flatMap(KitchenUnit.init) != nil
+      else { break }
+      amount += rest[separator.range] + String(next[..<end]).parseIngredient().scaled(by: scale)
+      rest = String(next[end...])
+    }
+    if let others = OtherAmounts(in: rest), others.isSame(as: first, in: unit) {
+      rest = others.scaled(by: scale)
+    }
+    return (amount, rest)
+  }
+
+  /// Multiplies what's in parentheses after an ingredient's name in a step: "30 g", "8 oz / 227 g",
+  /// "4" or "2 cloves".
+  func scaledInParentheses(by scale: Double) -> String? {
+    let text = "(\(self))"
+    if let others = OtherAmounts(in: text) {
+      return String(others.scaled(by: scale).dropFirst().dropLast())
+    }
+    guard detectTimes().isEmpty, wholeMatch(of: /[^\p{L}]+(?:\s\p{L}+)?/) != nil else { return nil }
+    let count = parseIngredient()
+    return count.amounts.isEmpty ? nil : count.scaled(by: scale)
+  }
+
+  /// The amounts in a step that a food follows, such as "1 cup" in "Add 1 cup water".
+  func amountsOfKnownFoods() -> [Range<String.Index>] {
+    Self.amountInText.matches(in: self, range: NSRange(startIndex..., in: self)).compactMap {
+      guard let range = Range($0.range, in: self),
+        FoodMeasure(foodAfterAmount: String(self[range.upperBound...])) != nil
+      else { return nil }
+      return range
+    }
   }
 
   /// A step or note with its amounts and temperatures as chosen in the settings.
@@ -176,13 +224,38 @@ extension String {
 /// The same amount in other units, which some recipes add: "340 g (12 oz) mushrooms",
 /// "340 g mushrooms (12 oz)" or "340 g / 12 oz mushrooms".
 private struct OtherAmounts {
+  private let text: String
   let amounts: [(amount: ParsedIngredient, unit: KitchenUnit)]
   /// The text without them.
   let rest: String
   /// Whether they directly follow the first amount. Further on, they could be about something else.
   let isAdjacent: Bool
 
+  /// The text with them multiplied.
+  func scaled(by scale: Double) -> String {
+    var result = ""
+    var remaining = text[...]
+    for (amount, _) in amounts {
+      guard let range = remaining.range(of: amount.text) else { continue }
+      result += remaining[..<range.lowerBound] + amount.scaled(by: scale)
+      remaining = remaining[range.upperBound...]
+    }
+    return result + remaining
+  }
+
+  /// Whether they repeat the first amount, rather than being about something else further on.
+  func isSame(as first: ParsedIngredient, in unit: KitchenUnit) -> Bool {
+    let food = FoodMeasure(foodAfterAmount: rest)
+    guard !isAdjacent, let measured = unit.measured(food), let (other, otherUnit) = amounts.first,
+      let otherMeasured = otherUnit.measured(food)
+    else { return true }
+    return measured.isLiquid == otherMeasured.isLiquid
+      && (first.amounts[0].value * measured.size)
+        .isClose(to: other.amounts[0].value * otherMeasured.size)
+  }
+
   init?(in text: String) {
+    self.text = text
     if let match = text.prefixMatch(
       of: /([^()\d.,;:]{0,40})\((?:about|approx\.?|approximately|environ|~|≈)?\s*([^()]*)\)/.ignoresCase())
     {
@@ -300,17 +373,10 @@ extension ParsedIngredient {
   fileprivate func metricAmount(
     in unit: KitchenUnit, before rest: String, scaledBy scale: Double
   ) -> MetricAmount? {
-    guard let others = OtherAmounts(in: rest) else { return nil }
+    guard let others = OtherAmounts(in: rest), others.isSame(as: self, in: unit) else { return nil }
     let originals = others.amounts.filter { !$0.unit.isMetric }
-    guard let (other, otherUnit) = originals.first else { return nil }
+    guard !originals.isEmpty else { return nil }
     let values = amounts.map { $0.value * unit.size * scale }
-    if !others.isAdjacent,
-      let measured = otherUnit.measured(FoodMeasure(foodAfterAmount: others.rest)),
-      measured.isLiquid != unit.isVolume
-        || !(other.amounts[0].value * measured.size * scale).isClose(to: values[0])
-    {
-      return nil
-    }
     return MetricAmount(
       text: String.format(values, connector: connector, isLiquid: unit.isVolume, isExact: true),
       original: originals.map { $0.amount.scaled(by: scale) }.joined(separator: " / "),

@@ -60,6 +60,23 @@ struct MetricAmountTests {
     #expect(shown("1/8 tsp salt", scale: 4) == "3 g salt (½ tsp)")
   }
 
+  @Test(arguments: [
+    ("340 g (12 oz) mushrooms", "680 g (24 oz) mushrooms"),
+    ("340 g mushrooms (12 oz), sliced", "680 g mushrooms (24 oz), sliced"),
+    ("340 g / 12 oz mushrooms", "680 g / 24 oz mushrooms"),
+    ("1 cup (8 oz / 227 g) butter", "2 cup (16 oz / 454 g) butter"),
+    ("1 cup plus 2 tbsp flour", "2 cup plus 4 tbsp flour"),
+    ("1 lb 4 oz ground beef", "2 lb 8 oz ground beef"),
+    // The size of a can or a pot, and not of the ingredient.
+    ("1 (14 oz) can tomatoes", "2 (14 oz) can tomatoes"),
+    ("2 lb steaks (8 oz each)", "4 lb steaks (8 oz each)"),
+    ("1 cup water, in a pot (3 L)", "2 cup water, in a pot (3 L)"),
+    ("2 eggs", "4 eggs"), ("Salt", "Salt"),
+  ])
+  func scalesEveryAmount(ingredient: String, expected: String) {
+    #expect(ingredient.ingredientText(scaledBy: 2, metric: false) == expected)
+  }
+
   @Test func keepsTheRecipesUnitsWhenOff() {
     #expect("1 cup flour".ingredientText(scaledBy: 2, metric: false) == "2 cup flour")
   }

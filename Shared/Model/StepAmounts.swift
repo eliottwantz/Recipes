@@ -6,11 +6,14 @@ extension RecipeDetails {
   /// A wrong amount is worse than none, so an ingredient only gets one where it's first mentioned,
   /// and none at all when the recipe splits it between steps or when the name could mean two of
   /// the ingredients.
+  ///
+  /// The amounts already written in the steps are scaled too.
   func stepTexts(scaledBy scale: Double = 1, metric: Bool) -> [String] {
     let names = ingredients.map { IngredientName($0.text) }
     let steps = instructions.map { StepWords($0.text) }
     var split = Set(names.indices.filter { names[$0].isDivided })
     var insertions: [Int: (step: Int, position: String.Index)] = [:]
+    var edits = steps.map { scale == 1 ? [] : $0.scaledKnownFoods(by: scale) }
 
     for (stepIndex, step) in steps.enumerated() {
       for mention in step.mentions(of: names) {
@@ -19,21 +22,31 @@ extension RecipeDetails {
         } else if insertions[mention.ingredient] == nil {
           insertions[mention.ingredient] = (stepIndex, mention.end)
         }
+        if scale != 1, let written = mention.written,
+          let edit = step.scaled(written, by: scale)
+        {
+          // The longer one has all of "1 cup plus 2 tbsp".
+          edits[stepIndex].removeAll { edit.range.contains($0.range.lowerBound) }
+          if !edits[stepIndex].contains(where: { $0.range.overlaps(edit.range) }) {
+            edits[stepIndex].append(edit)
+          }
+        }
       }
     }
-
-    var texts = instructions.map(\.text)
-    // From the end, so that the earlier positions stay right.
-    for (ingredient, insertion) in insertions.sorted(by: { $0.value.position > $1.value.position })
+    for (ingredient, insertion) in insertions.sorted(by: { $0.key < $1.key })
     where !split.contains(ingredient) {
       guard let amount = names[ingredient].amount(scaledBy: scale, metric: metric) else { continue }
-      let text = steps[insertion.step].text
-      let offset = text.utf16.distance(from: text.startIndex, to: insertion.position)
-      let position = String.Index(utf16Offset: offset, in: texts[insertion.step])
-      texts[insertion.step].insert(contentsOf: " (\(amount))", at: position)
+      edits[insertion.step].append(
+        StepEdit(range: insertion.position..<insertion.position, text: " (\(amount))"))
     }
-    return texts
+    return zip(steps, edits).map { $0.applying($1) }
   }
+}
+
+/// A part of a step to replace.
+private struct StepEdit {
+  let range: Range<String.Index>
+  let text: String
 }
 
 /// What an ingredient is called, apart from its amount and preparation.
@@ -85,9 +98,8 @@ private struct IngredientName {
 
   func amount(scaledBy scale: Double, metric: Bool) -> String? {
     if metric, let amount = ingredient.metricAmount(scaledBy: scale) { return amount.text }
-    let scaled = ingredient.parseIngredient().scaled(by: scale)
-    guard let range = scaled.parseIngredient().quantityUnitRange else { return nil }
-    let amount = scaled[range].trimmingCharacters(in: .whitespaces)
+    guard let scaled = ingredient.scaledIngredient(by: scale) else { return nil }
+    let amount = scaled.amount.trimmingCharacters(in: .whitespaces)
     return countNoun.map { "\(amount) \($0)" } ?? amount
   }
 
@@ -154,6 +166,13 @@ private struct StepWords {
     /// Whether it's only some of it, such as "half the butter", or the step already says how much,
     /// such as "2 tbsp of the butter" or "the butter (30 g)".
     let isPart: Bool
+    /// The amount the step gives, before or after the name.
+    var written: Written?
+  }
+
+  enum Written {
+    case before(Range<String.Index>)
+    case inParentheses(Range<String.Index>)
   }
 
   let text: String
@@ -222,10 +241,76 @@ private struct StepWords {
     let clause = before.suffix(while: { !",;:.!?()".contains($0) })
       .lowercased().folding(options: .diacriticInsensitive, locale: nil)
     if clause.contains(/\b(?:mixture|melange)\s+(?:of|de)\s+$/) { return nil }
+    let nameEnd = words[end - 1].range.upperBound
+    let (amountBefore, isScalable) = self.amountBefore(words[run.lowerBound].range.lowerBound)
+    let after = text[nameEnd...].prefixMatch(of: Self.amountAfter)
+    let written: Written? =
+      if let after {
+        .inParentheses(after.1.startIndex..<after.1.endIndex)
+      } else if let amountBefore, isScalable {
+        .before(amountBefore)
+      } else {
+        nil
+      }
     return Mention(
-      ingredient: ingredient, end: words[end - 1].range.upperBound,
-      isPart: clause.contains(Self.partBefore) || clause.contains(Self.amountBefore)
-        || text[words[end - 1].range.upperBound...].prefixMatch(of: Self.amountAfter) != nil)
+      ingredient: ingredient, end: nameEnd,
+      isPart: clause.contains(Self.partBefore) || amountBefore != nil || after != nil,
+      written: written)
+  }
+
+  /// Finds "2 tbsp" in "2 tbsp of the butter".
+  private func amountBefore(_ name: String.Index) -> (Range<String.Index>?, isScalable: Bool) {
+    guard
+      let match = Self.writtenAmount.firstMatch(
+        in: text, range: NSRange(text.startIndex..<name, in: text)),
+      let range = Range(match.range(withName: "amount"), in: text)
+    else { return (nil, false) }
+    // A number without a unit only counts what directly follows it: "2 large eggs".
+    let hasUnit = match.range(withName: "unit").location != NSNotFound
+    let between = Range(match.range(withName: "between"), in: text).map { String(text[$0]) } ?? ""
+    return (range, hasUnit || Word.all(in: between).allSatisfy { Word.vague.contains($0.stem) })
+  }
+
+  // MARK: - Scaling
+
+  func scaledKnownFoods(by scale: Double) -> [StepEdit] {
+    text.amountsOfKnownFoods().compactMap { scaled(.before($0), by: scale) }
+  }
+
+  func scaled(_ written: Written, by scale: Double) -> StepEdit? {
+    switch written {
+    case .before(let range):
+      guard !isForEach(range),
+        let scaled = String(text[range]).scaledIngredient(by: scale)
+      else { return nil }
+      return StepEdit(range: range, text: scaled.amount + scaled.rest)
+    case .inParentheses(let range):
+      guard !isForEach(range) else { return nil }
+      return String(text[range]).scaledInParentheses(by: scale)
+        .map { StepEdit(range: range, text: $0) }
+    }
+  }
+
+  func applying(_ edits: [StepEdit]) -> String {
+    var result = ""
+    var position = text.startIndex
+    for edit in edits.sorted(by: { $0.range.lowerBound < $1.range.lowerBound }) {
+      result += text[position..<edit.range.lowerBound] + edit.text
+      position = edit.range.upperBound
+    }
+    return result + text[position...]
+  }
+
+  /// "Top each with 1 tbsp cheese" and "1 cup broth at a time" stay the same for more servings:
+  /// there are more of them instead.
+  private func isForEach(_ amount: Range<String.Index>) -> Bool {
+    let before = text[..<amount.lowerBound].split(separator: /[.;!?]\s+/).last ?? ""
+    let after = text[amount.upperBound...].split(separator: /[.;!?]\s+/).first ?? ""
+    let forEach =
+      /\b(?:at a time|each|every|per|apiece|chaque|chacune?|à la fois|par (?:personne|portion|part))\b/
+      .ignoresCase()
+    return before.contains(forEach) || after.contains(forEach)
+      || before.contains(/\binto\s+$/.ignoresCase())
   }
 
   private func isAdjacent(_ first: Int, _ second: Int) -> Bool {
@@ -243,11 +328,22 @@ private struct StepWords {
   private static var partBefore: Regex<Substring> {
     /\b(?:half|third|quarter|some|remaining|rest|reserved|more|additional|another|little|bit|few|each|moitie|tiers|quart|reste|restante?s?|peu|jaunes?|blancs?|zeste|jus)(?:\s+(?:of|the|de|du|des|la|le|les|with)\b|\s+d['’]|\s+\p{L}+)?\s*(?:(?:the|la|le|les)\s+)?(?:l['’])?$/
   }
-  private static var amountBefore: Regex<Substring> {
-    /[\d½⅓⅔¼¾⅛](?!\d|\s*(?:min|sec|h\b|hour|heure|°|deg))(?:\s*\p{L}+\.?){0,2}\s*(?:(?:of|the|de|du|des|la|le|les)\s+)*(?:[dl]['’])?$/
-  }
-  private static var amountAfter: Regex<Substring> {
-    /\s*\([^)]*[\d½⅓⅔¼¾⅛](?!\d|\s*(?:min|sec|h\b|hour|heure|°|deg))[^)]*\)/
+  private static let writtenAmount: NSRegularExpression = {
+    let amount = IngredientPattern.amountWithUnit
+    // Not a time, a temperature or a length, nor the start of a longer number.
+    let count =
+      #"\#(Quantity.pattern)(?![\d.,/⁄]*\d|\s*(?:min|sec|h\b|hour|heure|°|º|deg|inch|cm|pouce|%|["”]))"#
+    let sameAmount = #"\s*\([^()]*\d[^()]*\)|\s*/\s*\#(amount)"#
+    return try! NSRegularExpression(
+      pattern: #"(?<![\p{L}\p{N}]|[.,/⁄-])"#
+        + #"(?<amount>(?:\#(amount)\s*(?:(?:plus|and|et|\+|&)\s+)?)?(?:(?<unit>\#(amount))|\#(count))"#
+        + #"(?:\#(sameAmount))?)"#
+        + #"(?<between>(?:\s*(?!(?:and|or|with|to|et|ou|avec)\b)\p{L}+\.?){0,2}?)\s*"#
+        + #"(?:(?:of|the|de|du|des|la|le|les)\s+)*(?:[dl]['’])?$"#,
+      options: .caseInsensitive)
+  }()
+  private static var amountAfter: Regex<(Substring, Substring)> {
+    /\s*\(([^)]*[\d½⅓⅔¼¾⅛](?!\d|\s*(?:min|sec|h\b|hour|heure|°|deg))[^)]*)\)/
   }
 }
 
