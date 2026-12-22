@@ -7,6 +7,15 @@ source .mise/lib/archive.sh
 archive
 export_archive Configuration/ExportOptions-TestFlight.plist
 # The working copy is empty (release:check makes sure), so the build is its parent.
-jj tag set "v$version+$build" -r @-
-echo "Uploaded $version ($build) and tagged it v$version+$build."
-echo "Push the tag with: jj git push --tag v$version+$build"
+tag="v$version+$build"
+jj tag set "$tag" -r @-
+echo "Uploaded $version ($build) and tagged it $tag."
+
+# The next build number comes from the highest tag, so it has to reach GitHub too. The commit is
+# already there: release:check makes sure.
+if jj git push --tag "$tag"; then
+  echo "Pushed $tag."
+else
+  echo "The build is uploaded, but pushing $tag failed. Push it with: jj git push --tag $tag" >&2
+  exit 1
+fi

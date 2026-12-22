@@ -21,7 +21,7 @@ In Xcode, the **Recipes** scheme runs the development app and **Recipes Release*
 ## Releasing
 
 1. `mise run version minor` when the version changes (or `major`, `patch`, `1.2.0`), then commit. Versions follow semver.
-2. `mise run release:testflight` checks, archives, uploads and tags the commit `v<version>+<build>`. The build number is one more than the highest tagged build, so push the tag with `jj git push --tag <tag>`.
+2. Push the commit, then run `mise run release:testflight`. It checks that the commit is on GitHub, archives, uploads, then tags the commit `v<version>+<build>` and pushes the tag. The build number is one more than the highest tagged build, which is why the tag has to reach GitHub.
 
 ## Changing the database
 
