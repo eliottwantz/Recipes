@@ -23,7 +23,8 @@ struct RecipesAPI: Sendable {
   }
 
   enum PushEnvironment: String {
-    case sandbox, production
+    /// Named as in the `aps-environment` entitlement and the Push Notifications Console.
+    case development, production
   }
 
   struct InboxItem: Decodable {

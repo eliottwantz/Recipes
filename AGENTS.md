@@ -27,6 +27,7 @@ Read [README.md](README.md) first. It covers the environments, releasing and the
   - Keep short labels on one line with `.lineLimit(1)`. When a row stops fitting, switch to another layout with `ViewThatFits` or `dynamicTypeSize.isAccessibilitySize` rather than shrinking text.
   - Set the simulator's text size with `agent-device settings text-size <size>`, then relaunch the app. Afterwards, set it back to `large`.
 - Check dark mode too. The cooking screen is always dark.
+- Debug builds have a Debug screen at the bottom of Settings (`DebugScreen.swift`): the push device token, environment and topic for the Push Notifications Console, the server, iCloud and storage values. Add new debugging values there, with `Text(verbatim:)` so they stay out of the string catalog.
 - The simulator has no Face ID or TrueDepth camera, so hands-free mode (`FaceTrackingManager.isSupported`) only shows on a real iPhone. iCloud sync is off in the simulator.
 
 ## Strings

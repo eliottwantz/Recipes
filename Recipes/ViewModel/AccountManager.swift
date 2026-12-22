@@ -14,7 +14,10 @@ final class AccountManager {
   static let shared = AccountManager()
 
   private(set) var isSignedIn: Bool
-  @ObservationIgnored private var deviceToken: String?
+  /// This device's push token, once Apple has given one. Shown on the debug screen.
+  private(set) var deviceToken: String?
+  /// Whether the server knows this device: `nil` until it has been tried.
+  private(set) var pushRegistration: Result<Void, any Error>?
 
   private init() {
     isSignedIn = SecureStorage.get(.sessionToken) != nil
@@ -71,16 +74,23 @@ final class AccountManager {
     guard isSignedIn else { return }
     do {
       try await api.registerDevice(token: token, environment: Self.pushEnvironment)
+      pushRegistration = .success(())
     } catch {
+      pushRegistration = .failure(error)
       logger.error("Could not register for push notifications: \(error.localizedDescription)")
     }
   }
 
+  func didFailToRegister(_ error: any Error) {
+    pushRegistration = .failure(error)
+    logger.error("Push registration failed: \(error.localizedDescription)")
+  }
+
   /// Development-signed builds (including ad hoc Release ones) embed a profile naming their
   /// environment. TestFlight and App Store builds have none and always use production.
-  private static let pushEnvironment: RecipesAPI.PushEnvironment = {
+  static let pushEnvironment: RecipesAPI.PushEnvironment = {
     #if targetEnvironment(simulator)
-      return .sandbox
+      return .development
     #else
       guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
         let data = try? Data(contentsOf: url),
@@ -90,7 +100,7 @@ final class AccountManager {
           from: data[start.lowerBound..<end.upperBound], format: nil) as? [String: Any],
         let entitlements = profile["Entitlements"] as? [String: Any]
       else { return .production }
-      return entitlements["aps-environment"] as? String == "development" ? .sandbox : .production
+      return entitlements["aps-environment"] as? String == "development" ? .development : .production
     #endif
   }()
 }

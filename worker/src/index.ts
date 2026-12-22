@@ -9,7 +9,10 @@ const MAX_BODY_BYTES = 256 * 1024;
 const signInBody = z.object({ identityToken: z.string().min(1) });
 const deviceBody = z.object({
   token: z.string().regex(/^[0-9a-f]{64,200}$/i),
-  environment: z.enum(["sandbox", "production"]),
+  // Older builds of the app send "sandbox", Apple's older name for development.
+  environment: z
+    .enum(["development", "production", "sandbox"])
+    .transform((environment) => (environment === "sandbox" ? "development" : environment)),
 });
 const signOutBody = z.object({ deviceToken: z.string().optional() });
 

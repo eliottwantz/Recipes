@@ -5,7 +5,6 @@
 
 import UIKit
 import UserNotifications
-import os
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
   func application(
@@ -28,7 +27,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     _ application: UIApplication,
     didFailToRegisterForRemoteNotificationsWithError error: Error
   ) {
-    logger.error("Push registration failed: \(error.localizedDescription)")
+    AccountManager.shared.didFailToRegister(error)
   }
 
   /// Imports in the background as the notification arrives. CloudKit pushes also end up here.
@@ -53,5 +52,3 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     await RecipeInbox.shared.openRecipe(inboxID: id)
   }
 }
-
-private let logger = Logger(subsystem: Constants.bundleID, category: "AppDelegate")

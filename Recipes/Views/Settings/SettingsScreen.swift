@@ -34,6 +34,15 @@ struct SettingsScreen: View {
           signInSection
         }
         librarySection
+        #if DEBUG
+          Section {
+            NavigationLink {
+              DebugScreen()
+            } label: {
+              Text(verbatim: "Debug")
+            }
+          }
+        #endif
       }
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)

@@ -8,10 +8,11 @@ export interface PushEnv {
   APNS_PRIVATE_KEY: string;
 }
 
-type Device = { token: string; environment: "sandbox" | "production" };
+type Device = { token: string; environment: "development" | "production" };
 
+/** Apple's documentation still names the development server's host after its older name, sandbox. */
 const HOSTS = {
-  sandbox: "https://api.sandbox.push.apple.com",
+  development: "https://api.sandbox.push.apple.com",
   production: "https://api.push.apple.com",
 };
 

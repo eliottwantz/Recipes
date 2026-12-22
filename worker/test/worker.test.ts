@@ -95,7 +95,7 @@ const inbox = async (token: string) => (await call("GET", "/v1/inbox", token)).j
 
 test("a recipe goes from Muse to the app and is deleted once acknowledged", async () => {
   const user = await signIn();
-  await call("PUT", "/v1/device", user.app, { token: deviceToken, environment: "sandbox" });
+  await call("PUT", "/v1/device", user.app, { token: deviceToken, environment: "development" });
 
   const tools = (await rpc(user.mcp, "tools/list")).body.result.tools;
   expect(tools.map((tool: any) => tool.name)).toEqual(["create_recipe"]);
@@ -165,6 +165,15 @@ test("signing in again keeps the same account", async () => {
   await create(user.mcp, recipe);
   const again = await call("POST", "/v1/sessions", undefined, { identityToken: await identity(user.sub) });
   expect(await inbox(again.json().token)).toHaveLength(1);
+});
+
+test("devices from older builds that say sandbox are sent to the development server", async () => {
+  const user = await signIn();
+  await call("PUT", "/v1/device", user.app, { token: deviceToken, environment: "sandbox" });
+  await create(user.mcp, recipe);
+  expect(pushes[0]!.url).toBe(`https://api.sandbox.push.apple.com/3/device/${deviceToken}`);
+  const device = await env.DB.prepare("SELECT environment FROM devices").first<{ environment: string }>();
+  expect(device!.environment).toBe("development");
 });
 
 test("dead device tokens are forgotten", async () => {
