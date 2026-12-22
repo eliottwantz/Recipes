@@ -25,6 +25,7 @@ enum Storage {
           RecipeInstruction.self,
           RecipePhoto.self,
           JournalEntry.self,
+          RecipeOriginal.self,
           startImmediately: startsSync
         )
       #endif
@@ -204,6 +205,23 @@ enum Storage {
         """
         CREATE INDEX "recipe_journal_entries_recipeId"
         ON "recipe_journal_entries"("recipeId", "cookedAt")
+        """
+      ).execute(db)
+    }
+    migrator.registerMigration("Keep the original of edited recipes") { db in
+      try #sql(
+        """
+        CREATE TABLE "recipe_originals" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "recipeId" TEXT NOT NULL REFERENCES "recipes"("id") ON DELETE CASCADE,
+          "createdAt" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+          "content" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT ''
+        ) STRICT
+        """
+      ).execute(db)
+      try #sql(
+        """
+        CREATE INDEX "recipe_originals_recipeId" ON "recipe_originals"("recipeId", "createdAt")
         """
       ).execute(db)
     }

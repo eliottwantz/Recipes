@@ -70,6 +70,16 @@ struct JournalEntry: Identifiable, Hashable, Sendable {
   var photoData = Data()
 }
 
+/// A recipe as it was before the user first changed it.
+@Table("recipe_originals")
+struct RecipeOriginal: Identifiable, Hashable, Sendable {
+  let id: UUID
+  var recipeId: Recipe.ID
+  var createdAt: Date = .now
+  /// A `RecipeVersion` as JSON. A text, so that one that can't be read doesn't fail the query.
+  var content = ""
+}
+
 // MARK: - Only on this device
 
 /// A running timer. Alarms belong to one device, so these are never synced.

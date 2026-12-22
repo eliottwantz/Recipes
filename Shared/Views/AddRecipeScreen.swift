@@ -63,7 +63,7 @@ struct RecipeFormScreen: View {
     Task {
       do {
         let details = recipeDetails
-        try await database.write { try details.save(in: $0) }
+        try await database.write { try details.saveEdits(in: $0) }
         close()
       } catch {
         errorMessage = error.localizedDescription

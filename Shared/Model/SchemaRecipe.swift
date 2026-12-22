@@ -33,6 +33,8 @@ struct SchemaRecipe: Equatable, Sendable {
   var notes: String?
   /// The user's cooking journal, which schema.org has no property for either.
   var journal: [JournalRecord] = []
+  /// The recipe before the user changed it.
+  var original: RecipeVersion?
 
   struct JournalRecord: Equatable, Sendable {
     var date: Date
@@ -67,6 +69,7 @@ extension SchemaRecipe: Decodable {
     }
     url = json["url"]?.string
     notes = json[Self.notesKey]?.string
+    original = json[Self.originalKey]?.string.flatMap(RecipeVersion.init(json:))
     journal = (json[Self.journalKey]?.elements ?? []).compactMap { entry in
       guard let date = entry["date"]?.string.flatMap({ try? Date($0, strategy: Self.dateStyle) })
       else { return nil }
@@ -166,6 +169,7 @@ extension SchemaRecipe: Encodable {
   private static let idPrefix = "urn:uuid:"
   private static let notesKey = "recipes:notes"
   private static let journalKey = "recipes:journal"
+  private static let originalKey = "recipes:original"
   private static let dateStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
   private struct Key: CodingKey {
@@ -182,7 +186,7 @@ extension SchemaRecipe: Encodable {
       try container.encodeIfPresent(value, forKey: Key(key))
     }
 
-    if notes == nil, journal.isEmpty {
+    if notes == nil, journal.isEmpty, original == nil {
       try set("@context", "https://schema.org")
     } else {
       var context = container.nestedUnkeyedContainer(forKey: Key("@context"))
@@ -206,6 +210,7 @@ extension SchemaRecipe: Encodable {
     try set("dateCreated", dateCreated?.formatted(Self.dateStyle))
     try set("recipeIngredient", ingredients)
     try set(Self.notesKey, notes)
+    try set(Self.originalKey, original?.json)
     try set(
       Self.journalKey,
       journal.isEmpty

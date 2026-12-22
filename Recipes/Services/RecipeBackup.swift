@@ -54,8 +54,12 @@ struct RecipeExport: Transferable {
       case .recipe:
         recipe.notes = nil
       case .library:
-        recipe.journal = try await database.read { db in
-          try JournalEntry.newestFirst(for: id).fetchAll(db).map(SchemaRecipe.JournalRecord.init)
+        (recipe.journal, recipe.original) = try await database.read { db in
+          (
+            try JournalEntry.newestFirst(for: id).fetchAll(db)
+              .map(SchemaRecipe.JournalRecord.init),
+            try RecipeOriginal.request(for: id).fetchOne(db)?.version
+          )
         }
       }
       if !isFirst { try file.write(contentsOf: Data(",\n".utf8)) }
@@ -92,6 +96,12 @@ enum RecipeBackup {
         try await database.write { db in
           try details.save(in: db)
           for entry in journal { try JournalEntry.upsert { entry }.execute(db) }
+          if let original = source.original {
+            try RecipeOriginal.upsert {
+              RecipeOriginal(
+                id: details.id.derived("original", 0), recipeId: details.id, content: original.json)
+            }.execute(db)
+          }
         }
         added += 1
       }

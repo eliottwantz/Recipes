@@ -76,6 +76,7 @@ struct StorageTests {
       try db.execute(sql: "INSERT INTO recipes (id) VALUES (?)", arguments: [recipeId])
       for table in [
         "recipe_ingredients", "recipe_instructions", "recipe_photos", "recipe_journal_entries",
+        "recipe_originals",
       ] {
         try db.execute(sql: "INSERT INTO \(table) (recipeId) VALUES (?)", arguments: [recipeId])
       }
@@ -87,6 +88,8 @@ struct StorageTests {
     #expect(details.photos.count == 1)
     let journal = try database.read { try JournalEntry.newestFirst(for: id).fetchAll($0) }
     #expect(journal.map(\.rating) == [0])
+    let original = try database.read { try RecipeOriginal.request(for: id).fetchOne($0) }
+    #expect(original != nil && original?.version == nil)
   }
 
   @Test func dropsEmptyRowsAndNumbersTheRest() throws {

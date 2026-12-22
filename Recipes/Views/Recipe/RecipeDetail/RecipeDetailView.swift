@@ -65,6 +65,7 @@ struct RecipeDetailView: View {
       }
 
       LastTimeCard(recipeId: recipe.id)
+      OriginalLink(recipeDetails: recipeDetails)
 
       if !recipeDetails.ingredients.isEmpty, !recipeDetails.instructions.isEmpty {
         Picker("Show", selection: $part.animation(.snappy)) {
