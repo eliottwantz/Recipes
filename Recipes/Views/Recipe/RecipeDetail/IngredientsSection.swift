@@ -9,6 +9,7 @@ struct IngredientsSection: View {
   @State private var copies = 0
   /// The ingredient being used to scale the recipe.
   @State private var scaledIngredient: RecipeIngredient?
+  @State private var showsPanSize = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -27,6 +28,20 @@ struct IngredientsSection: View {
             copyButton
           }
           resetButton
+        }
+      }
+
+      if let pan = recipeDetails.pan {
+        Button {
+          showsPanSize = true
+        } label: {
+          Label("Made for a \(pan.sizeText) pan", systemImage: "arrow.up.left.and.arrow.down.right")
+            .font(.subheadline.weight(.semibold))
+            .multilineTextAlignment(.leading)
+        }
+        .accessibilityHint("Scales the recipe to your pan")
+        .sheet(isPresented: $showsPanSize) {
+          PanSizeSheet(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
         }
       }
 

@@ -15,14 +15,8 @@ struct ScaleToIngredientSheet: View {
 
   private var amount: ScalableAmount? { ScalableAmount(ingredient, metric: showsMetric) }
 
-  /// The keypad types the region's decimal separator, so "0,125" isn't 125.
-  private var available: Double? {
-    Double(text.replacing(Locale.current.decimalSeparator ?? ".", with: "."))
-      ?? Quantity.value(of: text)
-  }
-
   private var newScale: Double? {
-    guard let amount, let available else { return nil }
+    guard let amount, let available = Quantity.typed(text) else { return nil }
     return amount.scale(toUse: available, unit ?? amount.shownUnit)
   }
 

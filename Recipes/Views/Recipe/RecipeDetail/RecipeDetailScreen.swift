@@ -14,6 +14,7 @@ struct RecipeDetailScreen: View {
   @Environment(\.dismiss) private var dismiss
   @State private var scaleFactor = 1.0
   @State private var confirmsDeletion = false
+  @State private var showsPanSize = false
   @State private var errorMessage: String?
 
   init(recipeId: Recipe.ID) {
@@ -25,6 +26,9 @@ struct RecipeDetailScreen: View {
       if let recipeDetails {
         RecipeDetailView(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
           .toolbar { toolbar(for: recipeDetails) }
+          .sheet(isPresented: $showsPanSize) {
+            PanSizeSheet(recipeDetails: recipeDetails, scaleFactor: $scaleFactor)
+          }
           .confirmationDialog(
             "Delete \(recipeDetails.recipe.name)?", isPresented: $confirmsDeletion,
             titleVisibility: .visible
@@ -51,6 +55,9 @@ struct RecipeDetailScreen: View {
       Menu("More", systemImage: "ellipsis") {
         Button("Edit", systemImage: "pencil") {
           AppRouter.shared.destination = .editRecipe(recipeDetails)
+        }
+        if !recipeDetails.ingredients.isEmpty {
+          Button("Change Pan Size", systemImage: "circle.dashed") { showsPanSize = true }
         }
         ShareLink(
           item: RecipeExport(contents: .recipe(recipeDetails.recipe)),

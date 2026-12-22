@@ -134,6 +134,11 @@ enum Quantity {
     #"(?:\d+\s+\d+\s*[/⁄]\s*\d+|\d+\s*[/⁄]\s*\d+|\d+\s*\#(symbols)|\#(symbols)"#
     + #"|\d{1,3}(?:,\d{3})+(?!\d)|\d{1,3}(?:[\u00A0\u202F]\d{3}|\s000)+(?!\d)|\d+[.,]\d+|\d+)"#
 
+  /// A number typed on the keypad, which has the region's decimal separator: "1,500" isn't 1500.
+  static func typed(_ text: String) -> Double? {
+    Double(text.replacing(Locale.current.decimalSeparator ?? ".", with: ".")) ?? value(of: text)
+  }
+
   static func value(of text: some StringProtocol, unit: String? = nil) -> Double? {
     if let symbol = text.last, let fraction = fractions[symbol] {
       let whole = text.dropLast().trimmingCharacters(in: .whitespaces)
