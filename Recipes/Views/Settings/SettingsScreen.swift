@@ -18,6 +18,7 @@ struct SettingsScreen: View {
 
   @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
     TemperatureScale.isFahrenheitFirstByDefault
+  @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
   @State private var isMuseSetUp = MuseLink.chatID != nil
   @State private var confirmsAccountDeletion = false
   @State private var isWorking = false
@@ -35,6 +36,7 @@ struct SettingsScreen: View {
         } else {
           signInSection
         }
+        amountsSection
         temperatureSection
         librarySection
         #if DEBUG
@@ -91,6 +93,16 @@ struct SettingsScreen: View {
       Text("Import with Muse")
     } footer: {
       Text("Muse extracts recipes from videos and websites, and adds them to your library.")
+    }
+  }
+
+  private var amountsSection: some View {
+    Section {
+      Toggle("Convert to Grams and Milliliters", isOn: $showsMetric)
+    } header: {
+      Text("Amounts")
+    } footer: {
+      Text("Turns cups, spoons, ounces and pounds into amounts for a kitchen scale. Weights converted from cups and spoons are estimates.")
     }
   }
 

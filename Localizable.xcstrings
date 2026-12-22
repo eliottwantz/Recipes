@@ -509,6 +509,16 @@
         }
       }
     },
+    "Convert to Grams and Milliliters" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir en grammes et millilitres"
+          }
+        }
+      }
+    },
     "Cook Time" : {
       "localizations" : {
         "fr" : {
@@ -2576,6 +2586,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réessayer"
+          }
+        }
+      }
+    },
+    "Turns cups, spoons, ounces and pounds into amounts for a kitchen scale. Weights converted from cups and spoons are estimates." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertit les tasses, cuillères, onces et livres en quantités pour une balance de cuisine. Les poids convertis à partir de tasses et de cuillères sont des estimations."
           }
         }
       }

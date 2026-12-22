@@ -5,6 +5,7 @@ struct IngredientsSection: View {
   let recipeDetails: RecipeDetails
   @Binding var scaleFactor: Double
 
+  @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
   @State private var copies = 0
 
   var body: some View {
@@ -45,7 +46,7 @@ struct IngredientsSection: View {
     let ingredients = recipeDetails.ingredients
     UIPasteboard.general.string =
       ingredients
-      .map { $0.text.parseIngredient().scaled(by: scaleFactor) }
+      .map { $0.text.ingredientText(scaledBy: scaleFactor, metric: showsMetric) }
       .joined(separator: "\n")
     ToastManager.shared.show(
       icon: "doc.on.doc", title: "Copied",

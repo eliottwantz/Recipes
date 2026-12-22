@@ -249,6 +249,7 @@ private struct CookingStepPage: View {
 
   @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
     TemperatureScale.isFahrenheitFirstByDefault
+  @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
 
   var body: some View {
     ScrollView {
@@ -266,7 +267,7 @@ private struct CookingStepPage: View {
         .textCase(.uppercase)
 
         HighlightedTimeText(
-          text: instruction.text.showingBothTemperatures(fahrenheitFirst: fahrenheitFirst),
+          text: instruction.text.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric),
           font: .system(.largeTitle, weight: .bold)
         ) {
           onTimeTap($0)

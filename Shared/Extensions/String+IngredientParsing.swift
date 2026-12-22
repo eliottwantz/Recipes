@@ -58,7 +58,7 @@ struct ParsedIngredient {
   }
 
   private static let metricUnits: Set = [
-    "g", "gram", "grams", "gramme", "grammes",
+    "mg", "g", "gram", "grams", "gramme", "grammes",
     "kg", "kilogram", "kilograms", "kilogramme", "kilogrammes",
     "ml", "cl", "dl", "l", "liter", "liters", "litre", "litres",
   ]
@@ -93,15 +93,20 @@ extension String {
   }
 }
 
-private enum IngredientPattern {
+enum IngredientPattern {
   static let units = [
-    "ml", "cl", "dl", "l", "lit(?:er|re)s?",
+    "ml", "cl", "dl", "l", "lit(?:er|re)s?", "sticks?",
     "tsps?", "teaspoons?", "tbsps?", "tablespoons?", "cups?", "tasses?",
     #"fl\.?\s?oz"#, #"fluid\s?ounces?"#, "pints?", "quarts?", "gallons?",
     #"c\.?\s?à\s?(?:thé|soupe|café|s|c|t)\.?"#, #"cuill[èe]res?\s?à\s?(?:thé|soupe|café)"#,
-    "kg", "kilogram(?:me)?s?", "g", "gram(?:me)?s?",
+    "mg", "kg", "kilogram(?:me)?s?", "g", "gram(?:me)?s?",
     "oz", "ounces?", "onces?", "lbs?", "pounds?", "livres?",
   ].joined(separator: "|")
+
+  /// For amounts inside a text, where a number alone could be anything.
+  static let amountWithUnit =
+    #"\#(Quantity.pattern)(?:\s*(?:[-–—]|\b(?:to|or|à|ou)\b)\s*\#(Quantity.pattern))?"#
+    + #"\s?(?:\#(units))(?!\p{L})"#
 
   static let line = try! NSRegularExpression(
     pattern: #"^\s*(?<first>\#(Quantity.pattern))"#
