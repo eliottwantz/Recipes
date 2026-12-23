@@ -7,8 +7,18 @@ import Foundation
 
 /// How to measure a food: liquids by volume, the rest on a scale.
 enum FoodMeasure: Equatable {
-  case liquid
+  case liquid(gramsPerCup: Double)
   case solid(gramsPerCup: Double)
+
+  var isLiquid: Bool {
+    if case .liquid = self { true } else { false }
+  }
+
+  var gramsPerMilliliter: Double {
+    switch self {
+    case .liquid(let gramsPerCup), .solid(let gramsPerCup): gramsPerCup / 240
+    }
+  }
 
   /// Recognizes the food an amount is followed by, such as "all-purpose flour, sifted" or
   /// "de sucre roux". Returns `nil` for foods without a dependable weight, rather than guessing.
@@ -120,10 +130,12 @@ enum FoodMeasure: Equatable {
     "allspice": 90, "cardamom": 96, "ground cloves": 100, "garlic powder": 150,
     "onion powder": 115, "dried oregano": 48, "dried thyme": 48, "dried basil": 34,
   ], liquids: [
-    "water", "milk", "buttermilk", "cream", "half", "oil", "broth", "stock", "juice", "vinegar",
-    "wine", "beer", "cider", "coffee", "espresso", "rum", "brandy", "whiskey", "vodka", "sake",
-    "mirin", "extract", "soy sauce", "tamari", "fish sauce", "worcestershire sauce",
-    "worcestershire", "hot sauce", "oyster sauce",
+    "water": 240, "milk": 245, "buttermilk": 245, "cream": 238, "half": 242, "oil": 218,
+    "broth": 240, "stock": 240, "juice": 248, "vinegar": 240, "wine": 238, "beer": 240,
+    "cider": 245, "coffee": 240, "espresso": 240, "rum": 228, "brandy": 228, "whiskey": 228,
+    "vodka": 228, "sake": 238, "mirin": 260, "extract": 211, "soy sauce": 280, "tamari": 280,
+    "fish sauce": 288, "worcestershire sauce": 275, "worcestershire": 275, "hot sauce": 245,
+    "oyster sauce": 300,
   ])
 
   private static let french = table([
@@ -154,20 +166,24 @@ enum FoodMeasure: Equatable {
     "cannelle": 125, "cumin": 100, "paprika": 110, "curcuma": 145, "muscade": 106,
     "piment de Cayenne": 86, "ail en poudre": 150,
   ], liquids: [
-    "eau", "lait", "lait concentré", "crème", "babeurre", "huile", "bouillon", "jus", "vinaigre",
-    "vin", "bière", "cidre", "café", "rhum", "extrait", "sauce soja", "sauce soya",
-    "sauce de poisson", "sauce nuoc mam", "sauce Worcestershire", "sauce aux huîtres",
+    "eau": 240, "lait": 245, "lait concentré": 256, "crème": 238, "babeurre": 245, "huile": 218,
+    "bouillon": 240, "jus": 248, "vinaigre": 240, "vin": 238, "bière": 240, "cidre": 245,
+    "café": 240, "rhum": 228, "extrait": 211, "sauce soja": 280, "sauce soya": 280,
+    "sauce de poisson": 288, "sauce nuoc mam": 288, "sauce Worcestershire": 275,
+    "sauce aux huîtres": 300,
   ])
 
   private static let longestName = 4
 
   private static func table(
-    _ gramsPerCup: KeyValuePairs<String, Double>, liquids: [String]
+    _ solids: KeyValuePairs<String, Double>, liquids: KeyValuePairs<String, Double>
   ) -> [String: FoodMeasure] {
     func key(_ name: String) -> String {
       words(in: name).filter { !fillers.contains($0) }.joined(separator: " ")
     }
-    let solids = gramsPerCup.map { (key($0.key), FoodMeasure.solid(gramsPerCup: $0.value)) }
-    return Dictionary(solids + liquids.map { (key($0), .liquid) }) { first, _ in first }
+    let measures =
+      solids.map { (key($0.key), FoodMeasure.solid(gramsPerCup: $0.value)) }
+      + liquids.map { (key($0.key), FoodMeasure.liquid(gramsPerCup: $0.value)) }
+    return Dictionary(measures) { first, _ in first }
   }
 }

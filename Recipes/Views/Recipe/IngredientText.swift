@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// An ingredient with its quantity highlighted, scaled if needed. In metric, the recipe's own
-/// amount follows, dimmed.
+/// An ingredient with its quantity highlighted, scaled if needed. In metric, the other
+/// measure and the recipe's own amount follow, dimmed.
 struct IngredientText: View {
   let ingredient: String
   let scaleFactor: Double
@@ -20,11 +20,10 @@ struct IngredientText: View {
   private var attributedText: AttributedString {
     if showsMetric, let metric = ingredient.metricAmount(scaledBy: scaleFactor) {
       // Keeps "8 oz" on one line. A longer one, such as "1 cuillère à soupe", may need to wrap.
-      let amount = metric.original
-      var original = AttributedString(
-        " (\(amount.count > 10 ? amount : amount.replacing(" ", with: "\u{A0}")))")
-      original.foregroundColor = .secondary
-      return highlighted(AttributedString(metric.text)) + AttributedString(metric.rest) + original
+      let amounts = metric.details.map { $0.count > 10 ? $0 : $0.replacing(" ", with: "\u{A0}") }
+      var details = AttributedString(" (\(amounts.joined(separator: ", ")))")
+      details.foregroundColor = .secondary
+      return highlighted(AttributedString(metric.text)) + AttributedString(metric.rest) + details
     }
     let shown = ingredient.ingredientText(scaledBy: scaleFactor, metric: showsMetric)
     var text = AttributedString(shown)

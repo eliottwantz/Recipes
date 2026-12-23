@@ -11,36 +11,41 @@ enum MetricAmounts {
   static let isOnByDefault = true
 }
 
-/// An amount in cups, spoons, ounces or pounds, and what it is on a scale or in a measuring jug.
+/// An amount as it is on a scale and in a measuring jug.
 struct MetricAmount {
-  /// "120 g"
+  /// "120 g", or "240 ml" for liquids.
   let text: String
-  /// "1 cup", for whoever wants to check or has no scale.
-  let original: String
+  /// The same in the other measure, such as "240 ml", when the food's weight is known.
+  let other: String?
+  /// "1 cup", for whoever wants to check or has no scale. `nil` when the recipe is only in metric.
+  let original: String?
   /// Everything after the amount, usually with a space first.
   let rest: String
   /// In grams or milliliters before rounding, two for a range.
   let values: [Double]
   let isLiquid: Bool
+  /// How much one of the other measure is in this one: the grams in a milliliter, or the reverse.
+  let sizeOfOther: Double?
+
+  /// What to show in parentheses after the ingredient.
+  var details: [String] { [other, original].compactMap(\.self) }
 }
 
 extension String {
-  /// Converts the amount an ingredient starts with. Returns `nil` when it's only given in metric,
-  /// isn't a weight or a volume, or is a volume of something that can't be weighed dependably.
+  /// Finds the weight and the volume of the amount an ingredient starts with. What the recipe says
+  /// comes first, then what the food usually weighs. Returns `nil` when there's nothing to add to
+  /// the ingredient, or it's a volume of something that can't be weighed dependably.
   func metricAmount(scaledBy scale: Double = 1) -> MetricAmount? {
     let first = parseIngredient()
     guard let firstEnd = first.quantityUnitRange?.upperBound,
       let firstUnit = first.unit.flatMap(KitchenUnit.init)
     else { return nil }
-    if firstUnit.isMetric {
-      return first.metricAmount(in: firstUnit, before: String(self[firstEnd...]), scaledBy: scale)
-    }
 
     var parts = [(amount: first, unit: firstUnit)]
     var rest = String(self[firstEnd...])
 
     // "1 cup plus 2 tablespoons flour" and "1 lb 4 oz beef" are one amount.
-    while first.amounts.count == 1 {
+    while !firstUnit.isMetric, first.amounts.count == 1 {
       let next = rest.replacing(/^\s*(?:plus|and|et|\+|&)\s+/.ignoresCase(), with: "")
       let amount = next.parseIngredient()
       guard amount.amounts.count == 1, let end = amount.quantityUnitRange?.upperBound,
@@ -50,48 +55,89 @@ extension String {
       rest = String(next[end...])
     }
 
-    let original = parts.map { part in
-      String(part.amount.text[part.amount.quantityUnitRange!]).trimmingCharacters(in: .whitespaces)
-        .parseIngredient().scaled(by: scale)
-    }.joined(separator: " + ")
+    var others = OtherAmounts(in: rest)
+    let food = FoodMeasure(foodAfterAmount: others?.rest ?? rest)
+    if let candidate = others {
+      let isStatedInMetric = candidate.amounts.contains { $0.unit.isMetric }
+      let isTrusted =
+        candidate.isAdjacent && (isStatedInMetric || firstUnit.isMetric)
+        || candidate.isClose(to: first, in: firstUnit, of: food)
+          && (food != nil || isStatedInMetric || firstUnit.isMetric)
+      if isTrusted { rest = candidate.rest } else { others = nil }
+    }
 
-    let food = FoodMeasure(foodAfterAmount: rest)
-    var totals: [Double]? = [Double](repeating: 0, count: first.amounts.count)
-    var isLiquid: Bool?
-    for part in parts {
-      guard let measured = part.unit.measured(food), isLiquid == nil || isLiquid == measured.isLiquid
-      else {
-        totals = nil
-        break
+    // The recipe's own amount, which has to be all weights or all volumes.
+    var weight: Measurement?
+    var volume: Measurement?
+    let units = parts.compactMap { $0.unit.measured(food) }
+    if units.count == parts.count, Set(units.map(\.isVolume)).count == 1 {
+      let values = first.amounts.indices.map { index in
+        zip(parts, units).reduce(0) { $0 + $1.0.amount.amounts[index].value * $1.1.size * scale }
       }
-      isLiquid = measured.isLiquid
-      for index in first.amounts.indices {
-        totals?[index] += part.amount.amounts[index].value * measured.size * scale
-      }
+      let own = Measurement(
+        values: values, connector: first.connector,
+        isExact: firstUnit.isMetric || !units[0].isVolume)
+      if units[0].isVolume { volume = own } else { weight = own }
+    } else if others == nil {
+      return nil
     }
 
     // "1 cup (125 g) flour": the author weighed it, which beats any table.
-    if let stated = OtherAmounts(in: rest),
-      let (amount, unit) = stated.amounts.first(where: { $0.unit.isMetric })
-    {
-      let values = amount.amounts.map { $0.value * unit.size * scale }
-      if stated.isAdjacent || totals == nil
-        || (isLiquid == unit.isVolume && values[0].isClose(to: totals![0]))
-      {
-        let text = Self.format(
-          values, connector: amount.connector, isLiquid: unit.isVolume, isExact: true)
-        return MetricAmount(
-          text: text, original: original, rest: stated.rest, values: values,
-          isLiquid: unit.isVolume)
+    let stated = others?.amounts ?? []
+    func measurement(isVolume: Bool, isMetric: Bool) -> Measurement? {
+      for (amount, unit) in stated where unit.isMetric == isMetric {
+        // Without knowing the food, "8 oz" could be fluid ounces.
+        guard food != nil || !unit.isOunce, let measured = unit.measured(food),
+          measured.isVolume == isVolume
+        else { continue }
+        return Measurement(
+          values: amount.amounts.map { $0.value * measured.size * scale },
+          connector: amount.connector, isExact: isMetric || !isVolume)
       }
+      return nil
+    }
+    // Metric ones are more precise than cups, but not than what the ingredient starts with.
+    func best(_ own: Measurement?, isVolume: Bool) -> Measurement? {
+      let metric = measurement(isVolume: isVolume, isMetric: true)
+      return (firstUnit.isMetric ? own ?? metric : metric ?? own)
+        ?? measurement(isVolume: isVolume, isMetric: false)
+    }
+    weight = best(weight, isVolume: false)
+    volume = best(volume, isVolume: true)
+
+    if let food {
+      if weight == nil { weight = volume?.converted(by: food.gramsPerMilliliter) }
+      if volume == nil { volume = weight?.converted(by: 1 / food.gramsPerMilliliter) }
     }
 
-    guard let totals else { return nil }
-    let text = Self.format(
-      totals, connector: first.connector, isLiquid: isLiquid == true,
-      isExact: parts.allSatisfy { !$0.unit.isVolume } && isLiquid == false)
+    // Liquids go in a jug, unless the recipe weighs them. The rest goes on a scale.
+    let startsWithWeight = firstUnit.measured(food)?.isVolume == false
+    let isKnownToBeLiquid = food?.isLiquid == true || food == nil && firstUnit.isMetric
+    let isLiquid = weight == nil || volume != nil && isKnownToBeLiquid && !startsWithWeight
+    // A volume alone says nothing new about a food that should be weighed.
+    guard let shown = isLiquid ? volume : weight,
+      weight != nil || firstUnit.isMetric || stated.contains(where: \.unit.isMetric)
+    else { return nil }
+    let other = isLiquid ? weight : volume
+
+    let originals: [String]
+    if firstUnit.isMetric {
+      originals = stated.filter { !$0.unit.isMetric }.map { $0.amount.scaled(by: scale) }
+    } else {
+      let own = parts.map { part in
+        String(part.amount.text[part.amount.quantityUnitRange!]).trimmingCharacters(in: .whitespaces)
+          .parseIngredient().scaled(by: scale)
+      }.joined(separator: " + ")
+      let isStatedInMetric = stated.contains { $0.unit.isMetric }
+      originals = [own] + (isStatedInMetric ? [] : stated.map { $0.amount.scaled(by: scale) })
+    }
+    guard other != nil || !originals.isEmpty else { return nil }
+
     return MetricAmount(
-      text: text, original: original, rest: rest, values: totals, isLiquid: isLiquid == true)
+      text: shown.text(isVolume: isLiquid), other: other?.text(isVolume: !isLiquid),
+      original: originals.isEmpty ? nil : originals.joined(separator: " / "), rest: rest,
+      values: shown.values, isLiquid: isLiquid,
+      sizeOfOther: other.map { shown.values[0] / $0.values[0] })
   }
 
   /// Converts the amounts anywhere in a text, such as a step.
@@ -113,10 +159,10 @@ extension String {
     return result + rest
   }
 
-  /// An ingredient as the app shows it, such as "120 g flour (1 cup)".
+  /// An ingredient as the app shows it, such as "120 g flour (240 ml, 1 cup)".
   func ingredientText(scaledBy scale: Double, metric: Bool) -> String {
     if metric, let amount = metricAmount(scaledBy: scale) {
-      return "\(amount.text)\(amount.rest) (\(amount.original))"
+      return "\(amount.text)\(amount.rest) (\(amount.details.joined(separator: ", ")))"
     }
     let scaled = scaledIngredient(by: scale).map { $0.amount + $0.rest } ?? self
     // For "1 (14 oz) can tomatoes".
@@ -221,6 +267,23 @@ extension String {
   }
 }
 
+/// A weight in grams or a volume in milliliters, two values for a range.
+private struct Measurement {
+  let values: [Double]
+  /// What separates the two numbers of a range.
+  let connector: String
+  /// Whether it's precise enough not to be rounded much.
+  let isExact: Bool
+
+  func converted(by factor: Double) -> Measurement {
+    Measurement(values: values.map { $0 * factor }, connector: connector, isExact: false)
+  }
+
+  func text(isVolume: Bool) -> String {
+    String.format(values, connector: connector, isLiquid: isVolume, isExact: isExact)
+  }
+}
+
 /// The same amount in other units, which some recipes add: "340 g (12 oz) mushrooms",
 /// "340 g mushrooms (12 oz)" or "340 g / 12 oz mushrooms".
 private struct OtherAmounts {
@@ -245,13 +308,21 @@ private struct OtherAmounts {
 
   /// Whether they repeat the first amount, rather than being about something else further on.
   func isSame(as first: ParsedIngredient, in unit: KitchenUnit) -> Bool {
-    let food = FoodMeasure(foodAfterAmount: rest)
-    guard !isAdjacent, let measured = unit.measured(food), let (other, otherUnit) = amounts.first,
+    isAdjacent || isClose(to: first, in: unit, of: FoodMeasure(foodAfterAmount: rest))
+  }
+
+  /// Whether they could be the same amount, which is assumed when there's no way to compare them.
+  func isClose(to first: ParsedIngredient, in unit: KitchenUnit, of food: FoodMeasure?) -> Bool {
+    guard let (other, otherUnit) = amounts.first, let measured = unit.measured(food),
       let otherMeasured = otherUnit.measured(food)
     else { return true }
-    return measured.isLiquid == otherMeasured.isLiquid
-      && (first.amounts[0].value * measured.size)
-        .isClose(to: other.amounts[0].value * otherMeasured.size)
+    var value = first.amounts[0].value * measured.size
+    let otherValue = other.amounts[0].value * otherMeasured.size
+    if measured.isVolume != otherMeasured.isVolume {
+      guard let density = food?.gramsPerMilliliter else { return true }
+      value *= measured.isVolume ? density : 1 / density
+    }
+    return value.isClose(to: otherValue)
   }
 
   init?(in text: String) {
@@ -322,9 +393,13 @@ struct ScalableAmount: Equatable {
     guard written > 0 else { return nil }
 
     let isVolume: Bool
-    if let amount = ingredient.metricAmount() {
+    let ownUnit = parsed.unit.flatMap(KitchenUnit.init)
+    var sizeOfOther: Double?
+    // Without the setting, "30 ml butter" stays in milliliters.
+    if metric || ownUnit?.isMetric != true, let amount = ingredient.metricAmount() {
       (value, isVolume) = (middle(amount.values), amount.isLiquid)
-    } else if let unit = parsed.unit.flatMap(KitchenUnit.init), unit.isMetric {
+      sizeOfOther = amount.sizeOfOther
+    } else if let unit = ownUnit, unit.isMetric {
       (value, isVolume) = (written * unit.size, unit.isVolume)
     } else {
       value = written
@@ -333,7 +408,7 @@ struct ScalableAmount: Equatable {
       return
     }
 
-    let metricUnits =
+    var metricUnits =
       isVolume
       ? [Unit(name: "ml", size: 1), Unit(name: "L", size: 1000)]
       : [Unit(name: "g", size: 1), Unit(name: "kg", size: 1000)]
@@ -342,6 +417,9 @@ struct ScalableAmount: Equatable {
       ? [Unit(name: "fl oz", size: 29.57)]
       : [Unit(name: "oz", size: 28.35), Unit(name: "lb", size: 453.6)]
     let shownMetricUnit = metricUnits[value >= 999.5 ? 1 : 0]
+    if metric, let sizeOfOther {
+      metricUnits.append(Unit(name: isVolume ? "g" : "ml", size: sizeOfOther))
+    }
 
     if let unit = parsed.unit, KitchenUnit(unit)?.isMetric == false {
       // For "1 cup plus 2 tbsp", a cup is still a cup.
@@ -358,7 +436,7 @@ struct ScalableAmount: Equatable {
 extension String {
   /// How much one of the first unit is, when several make up the amount.
   fileprivate var sizeOfFirstUnit: Double? {
-    guard let amount = metricAmount(), amount.original.contains(" + ") else { return nil }
+    guard let amount = metricAmount(), amount.original?.contains(" + ") == true else { return nil }
     let first = parseIngredient()
     guard let range = first.quantityUnitRange, first.amounts.count == 1,
       let alone = (self[range] + amount.rest).metricAmount()
@@ -368,21 +446,6 @@ extension String {
 }
 
 extension ParsedIngredient {
-  /// This metric amount, when the recipe also gives it in other units. Those are kept as written
-  /// rather than converted, which would show the same amount twice.
-  fileprivate func metricAmount(
-    in unit: KitchenUnit, before rest: String, scaledBy scale: Double
-  ) -> MetricAmount? {
-    guard let others = OtherAmounts(in: rest), others.isSame(as: self, in: unit) else { return nil }
-    let originals = others.amounts.filter { !$0.unit.isMetric }
-    guard !originals.isEmpty else { return nil }
-    let values = amounts.map { $0.value * unit.size * scale }
-    return MetricAmount(
-      text: String.format(values, connector: connector, isLiquid: unit.isVolume, isExact: true),
-      original: originals.map { $0.amount.scaled(by: scale) }.joined(separator: " / "),
-      rest: others.rest, values: values, isLiquid: unit.isVolume)
-  }
-
   /// What separates the two numbers of a range.
   fileprivate var connector: String {
     amounts.count == 2 ? String(text[amounts[0].range.upperBound..<amounts[1].range.lowerBound]) : ""
@@ -394,8 +457,7 @@ private struct KitchenUnit {
   let size: Double
   let isVolume: Bool
   var isMetric = false
-  private var isOunce = false
-  private var isFluid = false
+  private(set) var isOunce = false
   private var isStick = false
 
   init?(_ text: String) {
@@ -417,7 +479,7 @@ private struct KitchenUnit {
     case _ where starts("livre"):
       (size, isVolume) = (Locale.current.region == .canada ? 453.6 : 500, false)
     case _ where starts("stick"): (size, isVolume, isStick) = (113.4, false, true)
-    case _ where starts("fl"): (size, isVolume, isFluid) = (29.57, true, true)
+    case _ where starts("fl"): (size, isVolume) = (29.57, true)
     case _ where starts("cup"): (size, isVolume) = (240, true)
     case _ where starts("tasse"): (size, isVolume) = (250, true)
     case _ where starts("tbsp", "tablespoon"): (size, isVolume) = (15, true)
@@ -433,17 +495,12 @@ private struct KitchenUnit {
     }
   }
 
-  /// One of this unit of a food: milliliters for liquids, and grams for the rest.
-  func measured(_ food: FoodMeasure?) -> (size: Double, isLiquid: Bool)? {
-    if isFluid { return (size, true) }
+  /// How much one of this unit is, in grams or milliliters. `nil` when it isn't a measure of the
+  /// food, such as a stick of cinnamon.
+  func measured(_ food: FoodMeasure?) -> (size: Double, isVolume: Bool)? {
     // "8 oz milk" means fluid ounces.
-    if isOunce, food == .liquid { return (29.57, true) }
-    if isStick { return food == .solid(gramsPerCup: 227) ? (size, false) : nil }
-    guard isVolume else { return (size, false) }
-    return switch food {
-    case .liquid: (size, true)
-    case .solid(let gramsPerCup): (size * gramsPerCup / 240, false)
-    case nil: nil
-    }
+    if isOunce, food?.isLiquid == true { return (29.57, true) }
+    if isStick, food != .solid(gramsPerCup: 227) { return nil }
+    return (size, isVolume)
   }
 }

@@ -102,7 +102,7 @@ struct SettingsScreen: View {
     } header: {
       Text("Amounts")
     } footer: {
-      Text("Turns cups, spoons, ounces and pounds into amounts for a kitchen scale. Weights converted from cups and spoons are estimates.")
+      Text("Shows the weight and the volume of each ingredient when the recipe or the app knows both, along with the recipe’s own amount. Unless the recipe gives both, one of them is an estimate.")
     }
   }
 

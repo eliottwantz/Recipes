@@ -62,7 +62,7 @@ struct VoiceTests {
   }
 
   @Test(arguments: [
-    ("beurre", ["30 ml de beurre"]), ("bœufs", ["720-960 ml de bouillon de bœuf"]),
+    ("beurre", ["28 g de beurre"]), ("bœufs", ["720-960 ml de bouillon de bœuf"]),
     ("gruyère", ["142 g de gruyère râpé", "28-57 g de gruyère, pour le dessus"]),
     ("ail", ["3 gousses d'ail"]),
   ])

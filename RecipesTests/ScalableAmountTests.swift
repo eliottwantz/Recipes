@@ -30,6 +30,14 @@ struct ScalableAmountTests {
     #expect(ScalableAmount("3 lb beef", metric: true)?.shownUnit.name == "kg")
   }
 
+  @Test func comparesWeightsWithVolumes() throws {
+    let butter = try #require(ScalableAmount("2 tbsp (30 ml) butter", metric: true))
+    #expect(butter.shownUnit.name == "g")
+    let milliliters = try #require(butter.units.first { $0.name == "ml" })
+    #expect(abs(try #require(butter.scale(toUse: 60, milliliters)) - 2) < 0.001)
+    #expect(ScalableAmount("30 ml butter", metric: false)?.shownUnit.name == "ml")
+  }
+
   @Test func needsAnAmount() throws {
     #expect(ScalableAmount("Salt", metric: true) == nil)
     let amount = try #require(ScalableAmount("4 eggs", metric: true))

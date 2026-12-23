@@ -2881,6 +2881,16 @@
         }
       }
     },
+    "Shows the weight and the volume of each ingredient when the recipe or the app knows both, along with the recipe’s own amount. Unless the recipe gives both, one of them is an estimate." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche le poids et le volume de chaque ingrédient quand la recette ou l’app connaît les deux, avec la quantité d’origine de la recette. Si la recette ne donne pas les deux, l’un d’eux est une estimation."
+          }
+        }
+      }
+    },
     "Shows what you can do with the timer" : {
       "localizations" : {
         "fr" : {
@@ -3589,16 +3599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réessayer"
-          }
-        }
-      }
-    },
-    "Turns cups, spoons, ounces and pounds into amounts for a kitchen scale. Weights converted from cups and spoons are estimates." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertit les tasses, cuillères, onces et livres en quantités pour une balance de cuisine. Les poids convertis à partir de tasses et de cuillères sont des estimations."
           }
         }
       }
