@@ -30,6 +30,18 @@ enum VoiceCommand: Equatable {
     self = command
   }
 
+  var isQuestion: Bool {
+    if case .amount = self { true } else { false }
+  }
+
+  /// "How much of", without what.
+  static func isUnfinishedQuestion(_ phrase: String) -> Bool {
+    let words = words(in: phrase)
+    return words.joined(separator: " ").contains(/\b(?:how (?:much|many)|combien|quantite)\b/)
+      && words.drop { !["much", "many", "combien", "quantite"].contains($0) }.dropFirst()
+        .allSatisfy(questionWords.contains)
+  }
+
   /// Lowercase and without accents, since those depend on how it was heard.
   static func words(in text: String) -> [String] {
     text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
@@ -86,13 +98,31 @@ enum VoiceCommand: Equatable {
 /// Finds commands in a transcript that keeps growing and being corrected.
 struct VoiceCommandListener {
   private var handledWords = 0
+  /// "How much…", when the user paused before saying what.
+  private var unfinishedQuestion: String?
 
-  /// Reads what was said since the last time, once the user paused.
-  /// - Parameter isFinal: Whether the next transcript starts over.
-  mutating func phraseEnded(_ transcript: String, isFinal: Bool) -> String? {
+  /// Reads what was said since the last command, once the user paused.
+  /// - Parameter isFinal: Whether the transcript won't be corrected anymore, and the next one starts
+  ///   over. Until then a question may end in half a word, such as "how much butt".
+  mutating func command(in transcript: String, isFinal: Bool) -> (VoiceCommand, phrase: String)? {
     let words = transcript.split(whereSeparator: \.isWhitespace)
     let phrase = words.dropFirst(handledWords).joined(separator: " ")
-    handledWords = isFinal ? 0 : words.count
-    return phrase.isEmpty ? nil : phrase
+    if isFinal { handledWords = 0 }
+    guard !phrase.isEmpty else { return nil }
+
+    guard isFinal else {
+      guard let command = VoiceCommand(phrase), !command.isQuestion else { return nil }
+      handledWords = words.count
+      return (command, phrase)
+    }
+    let question = unfinishedQuestion.map { $0 + " " + phrase }
+    unfinishedQuestion = nil
+    if let command = VoiceCommand(phrase) { return (command, phrase) }
+    if VoiceCommand.isUnfinishedQuestion(phrase) {
+      unfinishedQuestion = phrase
+    } else if let question, let command = VoiceCommand(question) {
+      return (command, question)
+    }
+    return nil
   }
 }

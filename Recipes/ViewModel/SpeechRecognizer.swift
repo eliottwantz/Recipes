@@ -58,6 +58,12 @@ final class SpeechRecognizer {
     await tearDown()
   }
 
+  /// Asks for the final transcript of what was said until now, and keeps listening.
+  func finalizeTranscript() async {
+    guard case .listening = state else { return }
+    try? await analyzer?.finalize(through: nil)
+  }
+
   private func prepareAndListen(for purpose: Purpose) async throws {
     guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) else {
       throw SpeechError.unsupportedLanguage

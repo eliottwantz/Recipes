@@ -54,6 +54,7 @@ struct IngredientMatch: Equatable, Identifiable, Sendable {
     static func words(in text: String) -> Set<String> {
       Set(
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+          .replacing("œ", with: "oe")
           .split { !$0.isLetter }
           .filter { $0.count > 2 && !ignoredWords.contains(String($0)) }
           .map { word in

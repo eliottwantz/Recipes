@@ -115,23 +115,28 @@ final class CookingVoice {
     await stopping.value
   }
 
-  /// Waits for a short pause, since "how much" isn't the whole question yet.
+  /// Waits for a short pause, since "how much" isn't the whole question yet. The words come in
+  /// batches about a second apart, so a question is only over after a longer one.
   private func heard(_ transcript: String, isFinal: Bool) {
     pause?.cancel()
     if isFinal {
-      phraseEnded(transcript, isFinal: true)
+      handle(transcript, isFinal: true)
     } else {
       pause = Task {
         try? await Task.sleep(for: .milliseconds(600))
         guard !Task.isCancelled else { return }
-        phraseEnded(transcript, isFinal: false)
+        handle(transcript, isFinal: false)
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled else { return }
+        // Otherwise the last word can take seconds to be corrected.
+        await recognizer.finalizeTranscript()
       }
     }
   }
 
-  private func phraseEnded(_ transcript: String, isFinal: Bool) {
-    guard let phrase = listener.phraseEnded(transcript, isFinal: isFinal),
-      let command = VoiceCommand(phrase), !speaker.mayHaveSaid(phrase)
+  private func handle(_ transcript: String, isFinal: Bool) {
+    guard let (command, phrase) = listener.command(in: transcript, isFinal: isFinal),
+      !speaker.mayHaveSaid(phrase)
     else { return }
     onCommand(command)
   }

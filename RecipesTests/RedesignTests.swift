@@ -36,7 +36,7 @@ struct StepIngredientsTests {
     ("8 oz cremini mushrooms, sliced", "cremini mushrooms"),
     ("1/2 cup dry white wine", "dry white wine"),
     ("Salt and pepper to taste", "Salt and pepper to taste"),
-    ("200 g de farine (type 55)", "de farine"),
+    ("200 g de farine (type 55)", "farine"),
   ])
   func namesIngredients(text: String, name: String) {
     #expect(text.ingredientName == name)

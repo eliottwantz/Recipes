@@ -34,11 +34,61 @@ struct VoiceTests {
 
   @Test func readsEachPhraseOnce() {
     var listener = VoiceCommandListener()
-    #expect(listener.phraseEnded("Next", isFinal: false) == "Next")
-    #expect(listener.phraseEnded("Next", isFinal: false) == nil)
-    #expect(listener.phraseEnded("Next how much butter", isFinal: false) == "how much butter")
-    #expect(listener.phraseEnded("Next, how much butter?", isFinal: true) == nil)
-    #expect(listener.phraseEnded("Back", isFinal: true) == "Back")
+    func hear(_ transcript: String, isFinal: Bool = false) -> VoiceCommand? {
+      listener.command(in: transcript, isFinal: isFinal)?.0
+    }
+    #expect(hear("Next") == .next)
+    #expect(hear("Next") == nil)
+    #expect(hear("Next how much butter") == nil)
+    #expect(hear("Next, how much butter?", isFinal: true) == .amount(of: "butter"))
+    #expect(hear("Back", isFinal: true) == .back)
+  }
+
+  @Test func waitsForTheWholeQuestion() {
+    var listener = VoiceCommandListener()
+    func hear(_ transcript: String, isFinal: Bool = false) -> VoiceCommand? {
+      listener.command(in: transcript, isFinal: isFinal)?.0
+    }
+    // What the recognizer really gives.
+    #expect(hear("Combien de b") == nil)
+    #expect(hear("Combien de beur") == nil)
+    #expect(hear("Combien de beurre", isFinal: true) == .amount(of: "beurre"))
+    // With a pause in the middle.
+    #expect(hear("Combien de", isFinal: true) == nil)
+    #expect(hear("beurre", isFinal: true) == .amount(of: "beurre"))
+    #expect(hear("How much", isFinal: true) == nil)
+    #expect(hear("next", isFinal: true) == .next)
+    #expect(hear("butter", isFinal: true) == nil)
+  }
+
+  @Test(arguments: [
+    ("beurre", ["30 ml de beurre"]), ("bœufs", ["720-960 ml de bouillon de bœuf"]),
+    ("gruyère", ["142 g de gruyère râpé", "28-57 g de gruyère, pour le dessus"]),
+    ("ail", ["3 gousses d'ail"]),
+  ])
+  func findsFrenchAmounts(food: String, expected: [String]) throws {
+    var recipe = RecipeDetails.empty
+    recipe.ingredients = [
+      "2 tbsp (30 ml) d'huile d'olive", "2 tbsp (30 ml) de beurre", "3 gousses d'ail",
+      "3-4 cups (720-960 ml) de bouillon de bœuf", "5 oz (142 g) de gruyère râpé",
+      "1-2 oz (28-57 g) de gruyère, pour le dessus",
+    ].enumerated().map {
+      RecipeIngredient(id: UUID(), recipeId: recipe.id, position: $0, text: $1)
+    }
+    let command = try #require(VoiceCommand("Combien de \(food) ?"))
+    guard case .amount(let asked) = command else { Issue.record("\(command)"); return }
+    #expect(
+      recipe.amounts(of: asked, scaledBy: 1, metric: true)
+        .map { $0.replacing("\u{A0}", with: " ") } == expected)
+  }
+
+  @Test(arguments: [
+    ("2 tbsp (30 ml) de beurre", "beurre"), ("2 tbsp (30 ml) d'huile d'olive", "huile d'olive"),
+    ("3 gousses d'ail", "gousses d'ail"), ("2 cups of milk", "milk"),
+    ("8 oz mushrooms, sliced", "mushrooms"), ("Oignons verts", "Oignons verts"),
+  ])
+  func namesIngredients(text: String, name: String) {
+    #expect(text.ingredientName == name)
   }
 
   @Test func findsTheAmount() {
