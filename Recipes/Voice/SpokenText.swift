@@ -2,11 +2,18 @@ import Foundation
 import NaturalLanguage
 
 extension String {
-  /// The text as it should be read aloud: units in full, and temperatures in one scale only.
+  /// The text as it should be read aloud: units in full, ranges in words, and temperatures in one
+  /// scale only.
   func spoken(in language: String) -> String {
     // "350°F / 180°C" is for reading. The first one is what the user chose.
     var text = replacing(/(°[CF])[\s\u{A0}]*\/\s*[\d\s\u{A0}.,–-]+°[CF]/) { String($0.1) }
       .replacing(/[\u{A0}\u{202F}]/, with: " ")
+    // "1-1/2 cups" is one and a half, not a range.
+    text = text.replacing(/(^|[^\d\/⁄.,])(\d+)-(?=\d+[\/⁄]\d)/) { "\($0.1)\($0.2) " }
+    // The voice leaves out the dash, which makes "720-960" one number.
+    if let to = ["en": "to", "fr": "à"][language] {
+      text = text.replacing(/([\d½⅓⅔¼¾⅛])\s?[-‐‑‒–—−]\s?(?=[\d½⅓⅔¼¾⅛])/) { "\($0.1) \(to) " }
+    }
     for (pattern, names) in Self.spokenUnits[language] ?? [] {
       let regex = try! NSRegularExpression(
         pattern: #"(?<=[\d½⅓⅔¼¾⅛])\s?(?:\#(pattern))(?!\p{L})(?:\.(?=\s\p{Ll}))?"#, options: .caseInsensitive)

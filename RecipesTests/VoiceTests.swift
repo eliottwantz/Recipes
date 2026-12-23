@@ -104,6 +104,18 @@ struct VoiceTests {
     #expect(SampleRecipes.shakshuka.amounts(of: "egg", scaledBy: 1, metric: true) == ["4 eggs"])
   }
 
+  /// The voice would read "720-960" as one number.
+  @Test(arguments: [
+    ("720-960 ml de bouillon", "fr", "720 à 960 millilitres de bouillon"),
+    ("720\u{2013}960\u{A0}ml broth", "en", "720 to 960 milliliters broth"),
+    ("1-2 oz (28-57 g)", "en", "1 to 2 ounces (28 to 57 grams)"),
+    ("1/2 - 3/4 cup", "en", "1/2 to 3/4 cups"), ("1-1/2 tsp", "en", "1 1/2 teaspoons"),
+    ("a 9-inch pan", "en", "a 9-inch pan"),
+  ])
+  func readsRanges(text: String, language: String, expected: String) {
+    #expect(text.spoken(in: language) == expected)
+  }
+
   @Test func readsTextsNaturally() {
     #expect(
       "Bake 340 g at 350°F\u{A0}/ 180°C for 10 min.".spoken(in: "en")
