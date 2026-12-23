@@ -83,7 +83,7 @@ private struct IngredientName {
       tokens.removeLast()
     }
     let isFrench = String(name).contains(/(?i)\b(?:de|du|des|à|au)\s|\bd['’]/)
-    words = tokens.filter { !$0.isConnector }.map(\.stem)
+    words = tokens.filter { !$0.isConnector && !Word.grammatical.contains($0.folded) }.map(\.stem)
     let meaningful = words.filter { !Word.vague.contains($0) }
     head = isFrench ? meaningful.first : meaningful.last
   }
@@ -105,7 +105,7 @@ private struct IngredientName {
 
   private static let endsName: Set = [
     "for", "at", "to", "in", "into", "with", "from", "or", "plus", "cut", "pour", "ou", "avec",
-    "dans", "coupe", "coupes", "coupee", "coupees",
+    "dans", "coupe", "coupes", "coupee", "coupees", "en", "sans", "without", "sur", "on",
   ]
 }
 
@@ -135,6 +135,14 @@ private struct Word {
   }
 
   static let connectors: Set = ["of", "the", "a", "de", "d", "du", "des", "la", "le", "les", "l", "au", "aux"]
+
+  /// Words that ingredients contain without being about them, which any step can contain too.
+  static let grammatical: Set = [
+    "and", "as", "an", "by", "per", "not", "non", "very", "about", "if", "your", "some", "more",
+    "needed", "taste", "optional", "et", "un", "une", "par", "tres", "bien", "environ", "si",
+    "votre", "gout", "besoin", "plus", "moins", "que", "qui", "ne", "pas", "ce", "se", "son",
+    "sa", "ses", "facultatif",
+  ]
 
   static let countNouns: Set = [
     "clove", "slice", "can", "tin", "jar", "packet", "package", "bunch", "handful", "sprig",

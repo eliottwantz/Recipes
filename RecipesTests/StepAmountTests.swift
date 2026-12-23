@@ -121,6 +121,35 @@ struct StepAmountTests {
         == ["Melt the butter.", "Stir in the remaining butter."])
   }
 
+  /// "en" is in the bacon's text too, but isn't about it.
+  @Test func readsAFrenchRecipe() {
+    let texts = steps(
+      [
+        "1/2 lb (240 g) de bacon en tranches", "2 cups (480 ml) de lait",
+        "6 oz (170 g) de cheddar râpé", "1 tbsp de poivre",
+      ],
+      [
+        "Ajouter le lait et le cheddar râpé. Finaliser en ajoutant le poivre",
+        "Garnir avec le bacon cuit émietté, puis servir.",
+      ])
+    #expect(
+      texts == [
+        "Ajouter le lait (480 ml) et le cheddar râpé (170 g). Finaliser en ajoutant le poivre (7 g)",
+        "Garnir avec le bacon (240 g) cuit émietté, puis servir.",
+      ])
+  }
+
+  @Test(arguments: [
+    ("200 g de jambon en tranches", "Couper le pain en tranches."),
+    ("200 g de jambon sans os", "Cuire sans couvrir."),
+    ("500 g mussels and clams", "Stir and serve."),
+    ("500 g de moules et palourdes", "Remuer et servir."),
+    ("500 g de tofu bien ferme", "Bien mélanger."),
+  ])
+  func ignoresWordsThatDontNameTheIngredient(ingredient: String, step: String) {
+    #expect(steps([ingredient], [step]) == [step])
+  }
+
   @Test func tellsSimilarIngredientsApart() {
     #expect(
       steps(["1 cup sugar", "1/2 cup brown sugar", "2 tbsp butter", "1 cup peanut butter"],
