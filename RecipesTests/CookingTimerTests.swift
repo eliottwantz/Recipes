@@ -32,6 +32,31 @@ struct CookingTimerTests {
     #expect(ended.fractionRemaining(at: .now) == 0)
   }
 
+  @Test func countsDownInItsStep() {
+    var second = timer(endingIn: 478)
+    second.stepTime = 1
+    var ended = timer(endingIn: -5)
+    ended.stepTime = 0
+    let chosen = timer(endingIn: 60)
+    var elsewhere = timer(endingIn: 60)
+    elsewhere.stepTime = 0
+    elsewhere.instructionStep = 2
+    let shown = CookingTimer.countingDown(
+      [ended, chosen, elsewhere, second], in: SampleRecipes.curry.id, step: 1, at: .now)
+    #expect(shown == [1: second])
+  }
+
+  @Test func formatsTheTimeLeft() {
+    let end = Date(timeIntervalSinceReferenceDate: 10_000)
+    var timer = timer(endingIn: 0)
+    timer.endDate = end
+    #expect(timer.timeLeft(at: end.addingTimeInterval(-478)) == "7:58")
+    #expect(timer.timeLeft(at: end.addingTimeInterval(-477.4)) == "7:58")
+    #expect(timer.timeLeft(at: end.addingTimeInterval(-4078)) == "1:07:58")
+    timer.pausedRemainingSeconds = 90
+    #expect(timer.timeLeft(at: end) == "1:30")
+  }
+
   @Test func keepsTheTimeLeftWhilePaused() throws {
     let running = timer(endingIn: 120)
     try database.write { try CookingTimer.insert { running }.execute($0) }

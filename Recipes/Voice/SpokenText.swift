@@ -56,8 +56,8 @@ extension RecipeDetails {
       ?? Locale.current.language.languageCode?.identifier ?? "en"
   }
 
-  /// The ingredients that best match what was asked about, with the amounts the app shows.
-  func amounts(of food: String, scaledBy scale: Double, metric: Bool) -> [String] {
+  /// The ingredients that best match what was asked about.
+  func ingredients(matching food: String) -> [RecipeIngredient] {
     let asked = IngredientMatch.Request.words(in: food)
     func isSame(_ first: String, _ second: String) -> Bool {
       // "egg" and "eggs", whose plural is too short to be removed.
@@ -68,11 +68,14 @@ extension RecipeDetails {
       return (ingredient, count: asked.filter { word in words.contains { isSame($0, word) } }.count)
     }
     guard let best = matches.map(\.count).max(), best > 0 else { return [] }
-    return matches.filter { $0.count == best }.map { ingredient, _ in
-      if metric, let amount = ingredient.text.metricAmount(scaledBy: scale) {
-        return amount.text + amount.rest
-      }
-      return ingredient.text.ingredientText(scaledBy: scale, metric: metric)
-    }
+    return matches.filter { $0.count == best }.map(\.0)
+  }
+}
+
+extension RecipeIngredient {
+  /// With the amount the app shows, without the one the recipe gives.
+  func answer(scaledBy scale: Double, metric: Bool) -> String {
+    if metric, let amount = text.metricAmount(scaledBy: scale) { return amount.text + amount.rest }
+    return text.ingredientText(scaledBy: scale, metric: metric)
   }
 }

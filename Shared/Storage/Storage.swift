@@ -225,6 +225,13 @@ enum Storage {
         """
       ).execute(db)
     }
+    migrator.registerMigration("Remember which time a timer is for") { db in
+      try #sql(
+        """
+        ALTER TABLE "cooking_timers" ADD COLUMN "stepTime" INTEGER
+        """
+      ).execute(db)
+    }
     return migrator
   }()
 

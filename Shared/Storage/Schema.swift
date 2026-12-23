@@ -94,6 +94,8 @@ struct CookingTimer: Identifiable, Hashable, Sendable {
   var durationSeconds = 0
   /// What was left when it was paused, or nil while it runs.
   var pausedRemainingSeconds: Int?
+  /// Which of the times in the step it's for, from 0, or nil when the user chose another duration.
+  var stepTime: Int?
 }
 
 extension CookingTimer {
@@ -103,6 +105,19 @@ extension CookingTimer {
 
   func remainingSeconds(at date: Date) -> Double {
     pausedRemainingSeconds.map(Double.init) ?? Swift.max(endDate.timeIntervalSince(date), 0)
+  }
+
+  /// The timers for times in a step, by which of its times they're for. Ended ones are left out.
+  static func countingDown(
+    _ timers: [CookingTimer], in recipeId: Recipe.ID, step: Int, at date: Date
+  ) -> [Int: CookingTimer] {
+    var result: [Int: CookingTimer] = [:]
+    for timer in timers
+    where timer.recipeId == recipeId && timer.instructionStep == step && !timer.hasEnded(at: date) {
+      // The next one to end, when there are several for the same time.
+      if let time = timer.stepTime, result[time] == nil { result[time] = timer }
+    }
+    return result
   }
 
   /// Remembers what was left when its alarm was paused: `remaining`, or else what's left now.

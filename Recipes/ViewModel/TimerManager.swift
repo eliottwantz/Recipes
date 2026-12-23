@@ -41,14 +41,16 @@ final class TimerManager {
     }
   }
 
-  func start(seconds: Int, for details: RecipeDetails, step: Int) async throws {
+  /// - Parameter stepTime: Which of the times in the step it's for, which then counts down.
+  func start(seconds: Int, for details: RecipeDetails, step: Int, stepTime: Int?) async throws {
     let timer = CookingTimer(
       id: UUID(),
       recipeId: details.id,
       recipeName: details.recipe.name,
       instructionStep: step,
       endDate: .now.addingTimeInterval(TimeInterval(seconds)),
-      durationSeconds: seconds
+      durationSeconds: seconds,
+      stepTime: stepTime
     )
     try await schedule(timer, seconds: seconds) {
       if let photo = details.photos.first { TimerImages.save(photo.photoData, for: timer.id) }
@@ -91,7 +93,8 @@ final class TimerManager {
       instructionStep: timer.instructionStep,
       endDate: .now.addingTimeInterval(TimeInterval(total)),
       // The ring keeps showing the share of the whole, unless it starts over.
-      durationSeconds: hasEnded ? total : max(timer.durationSeconds, total)
+      durationSeconds: hasEnded ? total : max(timer.durationSeconds, total),
+      stepTime: timer.stepTime
     )
     try await schedule(longer, seconds: total) {
       if let image = TimerImages.data(for: timer.id) { TimerImages.save(image, for: longer.id) }

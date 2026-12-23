@@ -21,6 +21,8 @@ struct RecipeCookingScreen: View {
   @State private var showsHandsFreeOptions = false
   /// Why voice control didn't start.
   @State private var voiceError: String?
+  /// The ingredients last asked about, lit up for as long as the toast with the answer shows.
+  @State private var answer: (toast: UUID, ingredients: Set<RecipeIngredient.ID>)?
   @State private var checkedIngredients: Set<RecipeIngredient.ID> = []
   @State private var showsIngredients = false
   @State private var showsTimers = false
@@ -54,6 +56,7 @@ struct RecipeCookingScreen: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
             pages
+              .toastPresenter()
             StepButtons(step: step, count: instructions.count) {
               AppRouter.shared.finishCooking(recipeDetails.id)
             }
@@ -94,19 +97,19 @@ struct RecipeCookingScreen: View {
       TimersSheet(recipeDetails: recipeDetails, step: step.wrappedValue) { index in
         showsTimers = false
         goToStep(index)
-      } onStart: { seconds in
+      } onStart: {
         showsTimers = false
-        showStartedToast(seconds: seconds)
+        ToastManager.shared.dismiss()
       }
       .presentationDetents(
         TimerManager.shared.timers.isEmpty ? [.fraction(0.65), .large] : [.large])
       .preferredColorScheme(.dark)
     }
     .preferredColorScheme(.dark)
-    .toastPresenter()
     .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
     .onDisappear {
       UIApplication.shared.isIdleTimerDisabled = false
+      ToastManager.shared.dismiss()
       faceTracking.stop()
       Task { await voice.stop() }
     }
@@ -124,6 +127,9 @@ struct RecipeCookingScreen: View {
 
   private var pages: some View {
     let texts = recipeDetails.stepTexts(scaledBy: scaleFactor, metric: showsMetric)
+    let highlighted =
+      answer.flatMap { $0.toast == ToastManager.shared.currentToast?.id ? $0.ingredients : nil } ?? []
+    let timers = TimerManager.shared.timers
     return TabView(selection: step) {
       ForEach(Array(instructions.enumerated()), id: \.element.id) { index, instruction in
         Tab(value: index) {
@@ -131,10 +137,13 @@ struct RecipeCookingScreen: View {
             number: index + 1, count: instructions.count, instruction: instruction,
             text: texts[index],
             ingredients: recipeDetails.ingredients(usedIn: instruction), scaleFactor: scaleFactor,
+            highlightedIDs: highlighted,
+            timers: CookingTimer.countingDown(
+              timers, in: recipeDetails.id, step: index, at: .now),
             checkedIDs: $checkedIngredients
-          ) { time in
+          ) { timeIndex, time in
             // Tapping a time in the step is asking for that timer.
-            startTimer(seconds: time.totalSeconds, step: index)
+            startTimer(seconds: time.totalSeconds, step: index, stepTime: timeIndex)
           }
         }
       }
@@ -159,26 +168,22 @@ struct RecipeCookingScreen: View {
   }
 
   /// Starts a timer without asking, for a tap on a time in the step or a gesture.
-  private func startTimer(seconds: Int, step index: Int) {
+  private func startTimer(seconds: Int, step index: Int, stepTime: Int) {
     Task {
       do {
-        try await TimerManager.shared.start(seconds: seconds, for: recipeDetails, step: index)
-        showStartedToast(seconds: seconds)
+        try await TimerManager.shared.start(
+          seconds: seconds, for: recipeDetails, step: index, stepTime: stepTime)
+        ToastManager.shared.dismiss()
+        // Whoever cooks by voice may not see the time counting down.
+        if voice.isListening {
+          let duration = TimersSheet.format(seconds: seconds)
+          voice.answer(String(localized: "Timer started: \(duration)"))
+        }
       } catch {
         ToastManager.shared.show(
-          icon: "exclamationmark.triangle.fill", title: "The timer could not be started",
-          subtitle: LocalizedStringKey(error.localizedDescription), tint: .red)
+          error, title: String(localized: "The timer could not be started"))
       }
     }
-  }
-
-  private func showStartedToast(seconds: Int) {
-    let duration = Duration.seconds(seconds)
-      .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
-    ToastManager.shared.show(
-      icon: "timer", title: "Timer started", subtitle: LocalizedStringKey(duration), tint: .accent)
-    // Whoever cooks by voice may not see the screen.
-    if voice.isListening { voice.answer(String(localized: "Timer started: \(duration)")) }
   }
 
   // MARK: - Hands-free mode
@@ -315,14 +320,16 @@ struct RecipeCookingScreen: View {
     case .quiet:
       voice.stopSpeaking()
     case .amount(let food):
-      let amounts = recipeDetails.amounts(of: food, scaledBy: scaleFactor, metric: showsMetric)
-      if amounts.isEmpty {
+      let ingredients = recipeDetails.ingredients(matching: food)
+      if ingredients.isEmpty {
         voice.answer(String(localized: "I can't find that in the ingredients."))
       } else {
-        let text = amounts.formatted(.list(type: .and))
-        voice.speak(text, in: recipeDetails.spokenLanguage)
-        ToastManager.shared.show(
-          icon: "scalemass", title: LocalizedStringKey(text), tint: .accent, duration: 4)
+        let amounts = ingredients.map { $0.answer(scaledBy: scaleFactor, metric: showsMetric) }
+        voice.speak(amounts.formatted(.list(type: .and)), in: recipeDetails.spokenLanguage)
+        let toast = ToastManager.Toast(
+          style: .answer, title: amounts.joined(separator: "\n"), duration: .seconds(6))
+        answer = (toast.id, Set(ingredients.map(\.id)))
+        ToastManager.shared.show(toast)
       }
     }
   }
@@ -349,13 +356,14 @@ struct RecipeCookingScreen: View {
     guard instructions.indices.contains(index),
       let time = instructions[index].text.detectTimes().first
     else {
-      ToastManager.shared.show(icon: "timer", title: "No time in this step to start a timer for")
-      if voice.isListening {
-        voice.answer(String(localized: "No time in this step to start a timer for"))
-      }
+      let message = String(localized: "No time in this step to start a timer for")
+      ToastManager.shared.show(
+        .init(
+          style: .message(icon: "timer", isError: false), title: message, duration: .seconds(4)))
+      if voice.isListening { voice.answer(message) }
       return
     }
-    startTimer(seconds: time.totalSeconds, step: index)
+    startTimer(seconds: time.totalSeconds, step: index, stepTime: 0)
   }
 }
 
@@ -386,8 +394,16 @@ private struct CookingStepPage: View {
   let text: String
   let ingredients: [RecipeIngredient]
   let scaleFactor: Double
+  /// The ingredients the user just asked about.
+  let highlightedIDs: Set<RecipeIngredient.ID>
+  /// The timers that are counting down, by the index of their time in the step.
+  let timers: [Int: CookingTimer]
   @Binding var checkedIDs: Set<RecipeIngredient.ID>
-  let onTimeTap: (DetectedTime) -> Void
+  /// For a time without a timer.
+  let onTimeTap: (Int, DetectedTime) -> Void
+
+  /// The timer whose time was tapped.
+  @State private var tappedTimer: CookingTimer?
 
   @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
     TemperatureScale.isFahrenheitFirstByDefault
@@ -410,8 +426,20 @@ private struct CookingStepPage: View {
 
         StepText(
           text: text.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric),
-          onTimeTap: onTimeTap
-        )
+          timers: timers
+        ) { index, time in
+          if let timer = timers[index], !timer.hasEnded(at: .now) {
+            tappedTimer = timer
+          } else {
+            onTimeTap(index, time)
+          }
+        }
+        .confirmationDialog(
+          "Timer", isPresented: Binding { tappedTimer != nil } set: { if !$0 { tappedTimer = nil } },
+          presenting: tappedTimer
+        ) { timer in
+          TimerActions(timer: timer, recipeId: timer.recipeId, onGoToStep: nil)
+        }
         .font(.system(.largeTitle, weight: .bold))
         .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -455,7 +483,17 @@ private struct CookingStepPage: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.vertical, 6)
+      .background {
+        if highlightedIDs.contains(ingredient.id) {
+          RoundedRectangle(cornerRadius: 14)
+            .fill(.tint.opacity(0.2))
+            .strokeBorder(.tint, lineWidth: 2)
+            .padding(.horizontal, -10)
+            .transition(.opacity)
+        }
+      }
       .contentShape(.rect)
+      .animation(.snappy, value: highlightedIDs)
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(isChecked ? .isSelected : [])

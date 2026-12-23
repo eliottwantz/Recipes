@@ -78,7 +78,7 @@ struct VoiceTests {
     let command = try #require(VoiceCommand("Combien de \(food) ?"))
     guard case .amount(let asked) = command else { Issue.record("\(command)"); return }
     #expect(
-      recipe.amounts(of: asked, scaledBy: 1, metric: true)
+      recipe.ingredients(matching: asked).map { $0.answer(scaledBy: 1, metric: true) }
         .map { $0.replacing("\u{A0}", with: " ") } == expected)
   }
 
@@ -94,14 +94,15 @@ struct VoiceTests {
   @Test func findsTheAmount() {
     let risotto = SampleRecipes.risotto
     func amounts(_ food: String, scale: Double = 1) -> [String] {
-      risotto.amounts(of: food, scaledBy: scale, metric: true)
+      risotto.ingredients(matching: food)
+        .map { $0.answer(scaledBy: scale, metric: true) }
         .map { $0.replacing("\u{A0}", with: " ") }
     }
     #expect(amounts("butter") == ["28 g butter"])
     #expect(amounts("butter", scale: 2) == ["57 g butter"])
     #expect(amounts("mushroom") == ["227 g cremini mushrooms, sliced"])
     #expect(amounts("chocolate").isEmpty)
-    #expect(SampleRecipes.shakshuka.amounts(of: "egg", scaledBy: 1, metric: true) == ["4 eggs"])
+    #expect(SampleRecipes.shakshuka.ingredients(matching: "egg").map(\.text) == ["4 eggs"])
   }
 
   /// The voice would read "720-960" as one number.

@@ -7,6 +7,8 @@ struct IngredientsSection: View {
 
   @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
   @State private var copies = 0
+  /// Whether the ingredients were just copied.
+  @State private var showsCopied = false
   /// The ingredient being used to scale the recipe.
   @State private var scaledIngredient: RecipeIngredient?
   @State private var showsPanSize = false
@@ -83,12 +85,26 @@ struct IngredientsSection: View {
   }
 
   private var copyButton: some View {
-    Button("Copy ingredients", systemImage: "doc.on.doc", action: copy)
+    Button(
+      showsCopied ? "Copied" : "Copy ingredients",
+      systemImage: showsCopied ? "checkmark" : "doc.on.doc", action: copy
+    )
       .labelStyle(.iconOnly)
+      .contentTransition(.symbolEffect(.replace))
       .font(.body.weight(.semibold))
+      .foregroundStyle(showsCopied ? AnyShapeStyle(.green) : AnyShapeStyle(.primary))
+      // Larger ones don't fit the circle.
+      .dynamicTypeSize(...DynamicTypeSize.xxLarge)
       .frame(width: 40, height: 40)
       .glassEffect(.regular.interactive(), in: .circle)
       .sensoryFeedback(.success, trigger: copies)
+      .task(id: copies) {
+        guard copies > 0 else { return }
+        withAnimation { showsCopied = true }
+        // Not when copied again, which starts over.
+        guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+        withAnimation { showsCopied = false }
+      }
   }
 
   @ViewBuilder private func row(_ ingredient: RecipeIngredient) -> some View {
@@ -111,9 +127,7 @@ struct IngredientsSection: View {
       ingredients
       .map { $0.text.ingredientText(scaledBy: scaleFactor, metric: showsMetric) }
       .joined(separator: "\n")
-    ToastManager.shared.show(
-      icon: "doc.on.doc", title: "Copied",
-      subtitle: "\(ingredients.count) ingredients")
+    AccessibilityNotification.Announcement(String(localized: "Copied")).post()
     copies += 1
   }
 }

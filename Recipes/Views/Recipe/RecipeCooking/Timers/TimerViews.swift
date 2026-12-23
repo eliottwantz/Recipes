@@ -36,7 +36,8 @@ struct TimerActions: View {
   let timer: CookingTimer
   /// The recipe being cooked, whose steps the timer can go back to.
   let recipeId: Recipe.ID
-  let onGoToStep: (Int) -> Void
+  /// Nil when its step is already shown.
+  let onGoToStep: ((Int) -> Void)?
 
   private let timerManager = TimerManager.shared
 
@@ -60,7 +61,11 @@ struct TimerActions: View {
     }
     if let step = timer.instructionStep {
       if timer.recipeId == recipeId {
-        Button("Go to step \(step + 1)", systemImage: "arrow.uturn.backward") { onGoToStep(step) }
+        if let onGoToStep {
+          Button("Go to step \(step + 1)", systemImage: "arrow.uturn.backward") {
+            onGoToStep(step)
+          }
+        }
       } else {
         Button("Open \(timer.recipeName)", systemImage: "arrow.up.forward") {
           AppRouter.shared.navigateToRecipe(timer.recipeId, cookingStep: step)
@@ -80,8 +85,7 @@ struct TimerActions: View {
         try await action()
       } catch {
         ToastManager.shared.show(
-          icon: "exclamationmark.triangle.fill", title: "The timer could not be changed",
-          subtitle: LocalizedStringKey(error.localizedDescription), tint: .red)
+          error, title: String(localized: "The timer could not be changed"))
       }
     }
   }

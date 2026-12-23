@@ -12,6 +12,8 @@ private struct AddFromLink: ViewModifier {
   @Binding var isPresented: Bool
   @Environment(\.openURL) private var openURL
   @State private var text = ""
+  /// Whether what was entered before isn't a link, which the alert then says.
+  @State private var isNotALink = false
   @State private var importing: Task<Void, Never>?
   @State private var failure: Failure?
 
@@ -29,10 +31,17 @@ private struct AddFromLink: ViewModifier {
           .textContentType(.URL)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
-        Button("Cancel", role: .cancel) { text = "" }
+        Button("Cancel", role: .cancel) {
+          text = ""
+          isNotALink = false
+        }
         Button("Add", action: start)
       } message: {
-        Text("Paste the address of a recipe page.")
+        if isNotALink {
+          Text("That isn't a link. Paste the full address of the page.")
+        } else {
+          Text("Paste the address of a recipe page.")
+        }
       }
       .alert(
         "No recipe found",
@@ -74,12 +83,14 @@ private struct AddFromLink: ViewModifier {
   }
 
   private func start() {
-    defer { text = "" }
     guard let link else {
-      ToastManager.shared.show(
-        icon: "link.badge.plus", title: "Not a link", subtitle: "Paste the full address of a page.")
+      // Alerts always close, so this one opens again, with what was entered.
+      isNotALink = true
+      Task { isPresented = true }
       return
     }
+    text = ""
+    isNotALink = false
     importing = Task {
       defer { importing = nil }
       let importer = RecipeImporter()

@@ -8,63 +8,39 @@
 import SwiftUI
 
 extension View {
-  /// Adds a toast presenter overlay that displays toasts from ToastManager
+  /// Shows the toasts from `ToastManager` at the bottom of the view.
   func toastPresenter() -> some View {
-    self.modifier(ToastPresenterModifier())
+    modifier(ToastPresenterModifier())
   }
 }
 
-struct ToastPresenterModifier: ViewModifier {
-  private var toastManager = ToastManager.shared
+private struct ToastPresenterModifier: ViewModifier {
+  private let toastManager = ToastManager.shared
   @State private var dragOffset: CGFloat = 0
 
   func body(content: Content) -> some View {
     content
-      .overlay(alignment: .top) {
+      .overlay(alignment: .bottom) {
         if let toast = toastManager.currentToast {
-          ToastView(
-            icon: toast.icon,
-            title: toast.title,
-            subtitle: toast.subtitle,
-            tint: toast.tint
-          )
-          .offset(y: dragOffset)
-          .gesture(
-            DragGesture(minimumDistance: 0)
-              .onChanged { value in
-                // Only allow upward drag (negative translation)
-                if value.translation.height < 0 {
-                  dragOffset = value.translation.height
-                }
-              }
-              .onEnded { value in
-                // If dragged up past threshold, dismiss
-                if value.translation.height < -30 {
-                  withAnimation(.spring) {
-                    dragOffset = -200  // Animate off screen
-                  }
-                  DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+          ToastView(toast: toast, onDismiss: toastManager.dismiss)
+            .padding(.horizontal, 16)
+            .offset(y: dragOffset)
+            .gesture(
+              DragGesture()
+                .onChanged { dragOffset = max($0.translation.height, 0) }
+                .onEnded { drag in
+                  if drag.translation.height > 30 {
                     toastManager.dismiss()
-                    dragOffset = 0
-                  }
-                } else {
-                  // Spring back to original position
-                  withAnimation(.spring) {
-                    dragOffset = 0
+                  } else {
+                    withAnimation(.snappy) { dragOffset = 0 }
                   }
                 }
-              }
-          )
-          .transition(.move(edge: .top).combined(with: .opacity))
-          .onChange(of: toast.id) { _, _ in
-            // Reset drag offset when a new toast appears
-            dragOffset = 0
-          }
+            )
+            .id(toast.id)
+            .onAppear { dragOffset = 0 }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
       }
-      .animation(
-        .spring(response: 0.35, dampingFraction: 0.55),
-        value: toastManager.currentToast
-      )
+      .animation(.snappy, value: toastManager.currentToast)
   }
 }

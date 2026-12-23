@@ -7,21 +7,27 @@
 
 import SwiftUI
 
-/// Manages toast notifications that appear from the top of the screen
+/// The message shown for a moment above the cooking buttons. Only for what has no better place:
+/// what the user just did shows where they did it.
 @MainActor @Observable
 final class ToastManager {
   static let shared = ToastManager()
 
-  struct Toast: Equatable {
-    let id = UUID()
-    let icon: String
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey?
-    let tint: Color
-
-    static func == (lhs: Toast, rhs: Toast) -> Bool {
-      lhs.id == rhs.id
+  struct Toast: Identifiable, Equatable {
+    enum Style: Equatable {
+      case message(icon: String, isError: Bool)
+      /// Large, to read from across the kitchen.
+      case answer
     }
+
+    let id = UUID()
+    let style: Style
+    let title: String
+    var subtitle: String?
+    /// Whether it offers to open the app's settings.
+    var opensSettings = false
+    /// Until dismissed when nil.
+    var duration: Duration?
   }
 
   private(set) var currentToast: Toast?
@@ -29,34 +35,28 @@ final class ToastManager {
 
   private init() {}
 
-  /// Shows a toast notification with custom icon, title, and optional subtitle
-  /// - Parameters:
-  ///   - icon: SF Symbol name
-  ///   - title: Title to display
-  ///   - subtitle: Optional subtitle to display below title
-  ///   - tint: Tint color (defaults to accent color)
-  ///   - duration: How long to show the toast in seconds (defaults to 2)
-  func show(
-    icon: String,
-    title: LocalizedStringKey,
-    subtitle: LocalizedStringKey? = nil,
-    tint: Color = .clear,
-    duration: TimeInterval = 2.0
-  ) {
-    // Cancel any existing dismiss task
+  /// Replaces the current toast.
+  func show(_ toast: Toast) {
     dismissTask?.cancel()
-
-    // Replace current toast immediately
-    currentToast = Toast(icon: icon, title: title, subtitle: subtitle, tint: tint)
-
-    // Schedule auto-dismiss
+    currentToast = toast
+    AccessibilityNotification.Announcement([toast.title, toast.subtitle].compactMap(\.self).joined(separator: ". "))
+      .post()
+    guard let duration = toast.duration else { return }
     dismissTask = Task {
-      try? await Task.sleep(for: .seconds(duration))
+      try? await Task.sleep(for: duration)
+      guard !Task.isCancelled else { return }
       dismiss()
     }
   }
 
-  /// Dismisses the current toast immediately
+  /// Stays until the user has read it, since they may be looking at the stove.
+  func show(_ error: any Error, title: String) {
+    show(
+      Toast(
+        style: .message(icon: "exclamationmark.triangle.fill", isError: true), title: title,
+        subtitle: error.localizedDescription, opensSettings: error is TimerError))
+  }
+
   func dismiss() {
     dismissTask?.cancel()
     dismissTask = nil

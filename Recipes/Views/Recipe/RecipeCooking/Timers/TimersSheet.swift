@@ -6,8 +6,8 @@ struct TimersSheet: View {
   let recipeDetails: RecipeDetails
   let step: Int
   let onGoToStep: (Int) -> Void
-  /// After a timer started, with its length in seconds.
-  let onStart: (Int) -> Void
+  /// After a timer started.
+  let onStart: () -> Void
 
   @Environment(\.dismiss) private var dismiss
   @State private var minutes = 0
@@ -24,14 +24,14 @@ struct TimersSheet: View {
   private var suggestions: [Suggestion] {
     guard let text = instruction?.text else { return [] }
     var seen = Set<Int>()
-    return text.detectTimes().compactMap { time in
+    return text.detectTimes().enumerated().compactMap { index, time in
       guard time.totalSeconds > 0, seen.insert(time.totalSeconds).inserted else { return nil }
       // A couple of words before the time say what it's for: "simmer for 10 minutes".
       let before = text[..<time.range.lowerBound].split(separator: " ").suffix(2)
         .joined(separator: " ")
       let quote = [before, String(text[time.range])].filter { !$0.isEmpty }
         .joined(separator: " ")
-      return Suggestion(seconds: time.totalSeconds, quote: quote)
+      return Suggestion(seconds: time.totalSeconds, quote: quote, stepTime: index)
     }
   }
 
@@ -79,11 +79,12 @@ struct TimersSheet: View {
       }
     }
     .errorAlert("The timer could not be started", message: $errorMessage)
+    .toastPresenter()
   }
 
   private func suggestionButton(_ suggestion: Suggestion) -> some View {
     Button {
-      start(seconds: suggestion.seconds)
+      start(seconds: suggestion.seconds, stepTime: suggestion.stepTime)
     } label: {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
@@ -158,11 +159,11 @@ struct TimersSheet: View {
     .disabled(minutes == 0)
   }
 
-  private func start(seconds: Int) {
+  private func start(seconds: Int, stepTime: Int? = nil) {
     Task {
       do {
-        try await timerManager.start(seconds: seconds, for: recipeDetails, step: step)
-        onStart(seconds)
+        try await timerManager.start(seconds: seconds, for: recipeDetails, step: step, stepTime: stepTime)
+        onStart()
       } catch {
         errorMessage = error.localizedDescription
       }
@@ -176,6 +177,8 @@ struct TimersSheet: View {
   private struct Suggestion: Identifiable {
     let seconds: Int
     let quote: String
+    /// Which of the times in the step it is.
+    let stepTime: Int
     var id: Int { seconds }
   }
 }

@@ -33,7 +33,6 @@ struct ContentView: View {
     ) { $session in
       CookingContainer(session: $session)
     }
-    .toastPresenter()
   }
 }
 
