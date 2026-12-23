@@ -38,7 +38,7 @@ Read [README.md](README.md) first. It covers the environments, releasing and the
 
 ## Database
 
-- Follow the README: only add migrations, tables and nullable or defaulted columns. Never change a migration that has shipped.
+- Follow the README: only add migrations, tables and columns that are nullable or `NOT NULL ON CONFLICT REPLACE DEFAULT …`. Never change a migration that has shipped.
 - Sample recipes are seeded in Debug, after the SyncEngine attaches (`SampleRecipes.insertMissing`). Rows written before the sync engine starts are never uploaded.
 - Tables that stay on the device, like `cooking_timers`, don't touch the iCloud schema.
 

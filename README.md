@@ -31,7 +31,7 @@ In Xcode, the **Recipes** scheme runs the development app and **Recipes Release*
 The tables are in the Production iCloud schema, so they can only grow. Fields can never be removed from Production, and older versions of the app keep syncing the old ones.
 
 - Register a new migration in `Shared/Storage/Storage.swift` for every change. Never edit one that has shipped.
-- Only add tables or columns. New columns must allow `NULL` or have a default, because records from older versions won't have them.
+- Only add tables or columns. New columns must allow `NULL`, or be `NOT NULL ON CONFLICT REPLACE DEFAULT …`, because records from older versions won't have them. A plain `NOT NULL DEFAULT` isn't enough: those records would fail to sync.
 - Never remove, rename or change the type of a table or column. To rename one, add a new column, copy the values in the migration, and stop using the old one.
 
 A new table or column has to reach the Production iCloud schema before the release that uses it:
@@ -40,4 +40,4 @@ A new table or column has to reach the Production iCloud schema before the relea
 2. `mise run cloudkit:pull`, then review and commit `Configuration/CloudKit.ckdb`.
 3. Deploy the schema to Production in the [CloudKit Console](https://icloud.developer.apple.com). This can't be undone.
 
-Releases stop if Production doesn't match the file.
+`mise run test` fails while the file is missing a synced table or column, and releases stop if Production doesn't match the file. If a new table stays on the device, add it to `localTables` in `RecipesTests/CloudSchemaTests.swift`.

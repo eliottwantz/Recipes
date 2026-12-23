@@ -56,6 +56,56 @@ DEFINE SCHEMA
         GRANT READ TO "_world"
     );
 
+    RECORD TYPE recipe_journal_entries (
+        "___createTime"                                      TIMESTAMP,
+        "___createdBy"                                       REFERENCE,
+        "___etag"                                            STRING,
+        "___modTime"                                         TIMESTAMP,
+        "___modifiedBy"                                      REFERENCE,
+        "___recordID"                                        REFERENCE,
+        cookedAt                                             ENCRYPTED TIMESTAMP,
+        id                                                   ENCRYPTED STRING,
+        note                                                 ENCRYPTED STRING,
+        photoData                                            ASSET,
+        photoData_hash                                       ENCRYPTED BYTES,
+        rating                                               ENCRYPTED INT64,
+        recipeId                                             ENCRYPTED STRING,
+        sqlitedata_icloud_userModificationTime               ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_cookedAt      ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_id            ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_note          ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_photoData     ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_rating        ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_recipeId      ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_thumbnailData ENCRYPTED INT64,
+        thumbnailData                                        ASSET,
+        thumbnailData_hash                                   ENCRYPTED BYTES,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE recipe_originals (
+        "___createTime"                                  TIMESTAMP,
+        "___createdBy"                                   REFERENCE,
+        "___etag"                                        STRING,
+        "___modTime"                                     TIMESTAMP,
+        "___modifiedBy"                                  REFERENCE,
+        "___recordID"                                    REFERENCE,
+        content                                          ENCRYPTED STRING,
+        createdAt                                        ENCRYPTED TIMESTAMP,
+        id                                               ENCRYPTED STRING,
+        recipeId                                         ENCRYPTED STRING,
+        sqlitedata_icloud_userModificationTime           ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_content   ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_createdAt ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_id        ENCRYPTED INT64,
+        sqlitedata_icloud_userModificationTime_recipeId  ENCRYPTED INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
     RECORD TYPE recipe_photos (
         "___createTime"                                      TIMESTAMP,
         "___createdBy"                                       REFERENCE,
