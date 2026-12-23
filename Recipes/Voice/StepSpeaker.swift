@@ -5,8 +5,10 @@ import AVFoundation
 final class StepSpeaker: NSObject {
   private let synthesizer = AVSpeechSynthesizer()
   private var spoken: (words: Set<String>, endedAt: Date?) = ([], .distantPast)
-  /// Whether voice control has the audio session, which then also plays the speech.
+  /// Whether voice control has the audio session, or is about to. It then also plays the speech,
+  /// and changing the session here would turn the microphone off.
   var sharesAudioSession = false
+  private var release: Task<Void, Never>?
 
   override init() {
     super.init()
@@ -32,6 +34,12 @@ final class StepSpeaker: NSObject {
     ended()
   }
 
+  /// Waits until the audio session isn't about to be deactivated anymore.
+  func releaseAudioSession() async {
+    stop()
+    await release?.value
+  }
+
   /// Whether the microphone may only have heard the app itself, which takes a moment to transcribe.
   func mayHaveSaid(_ phrase: String) -> Bool {
     if let endedAt = spoken.endedAt, endedAt.timeIntervalSinceNow < -2 { return false }
@@ -42,7 +50,9 @@ final class StepSpeaker: NSObject {
     spoken.endedAt = .now
     guard !sharesAudioSession else { return }
     // Brings music back to its volume.
-    Task {
+    release = Task {
+      // Something may have started since.
+      guard !sharesAudioSession, !synthesizer.isSpeaking else { return }
       _ = try? await AVAudioSession.sharedInstance().deactivate(
         options: .notifyOthersOnDeactivation)
     }

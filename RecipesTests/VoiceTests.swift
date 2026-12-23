@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 
@@ -61,5 +62,18 @@ struct VoiceTests {
     #expect("Add 1.1 kg".spoken(in: "en") == "Add 1.1 kilograms")
     #expect("2 c. à s. d'huile et 5 g de sel".spoken(in: "fr") == "2 cuillères à soupe d'huile et 5 grammes de sel")
     #expect(SampleRecipes.risotto.spokenLanguage == "en")
+  }
+}
+
+@MainActor struct StepSpeakerTests {
+  /// Otherwise the microphone turns off, while voice control still seems to be on.
+  @Test func readingKeepsTheMicrophone() throws {
+    let session = AVAudioSession.sharedInstance()
+    try session.setCategory(.playAndRecord)
+    let speaker = StepSpeaker()
+    speaker.sharesAudioSession = true
+    speaker.speak("Simmer.", in: "en")
+    #expect(session.category == .playAndRecord)
+    speaker.stop()
   }
 }
