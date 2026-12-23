@@ -20,8 +20,9 @@ struct IngredientText: View {
   private var attributedText: AttributedString {
     if showsMetric, let metric = ingredient.metricAmount(scaledBy: scaleFactor) {
       // Keeps "8 oz" on one line. A longer one, such as "1 cuillère à soupe", may need to wrap.
-      let amounts = metric.details.map { $0.count > 10 ? $0 : $0.replacing(" ", with: "\u{A0}") }
-      var details = AttributedString(" (\(amounts.joined(separator: ", ")))")
+      let amounts = [metric.other, metric.original].compactMap(\.self)
+        .map { $0.count > 10 ? $0 : $0.replacing(" ", with: "\u{A0}") }
+      var details = AttributedString(amounts.isEmpty ? "" : " (\(amounts.joined(separator: ", ")))")
       details.foregroundColor = .secondary
       return highlighted(AttributedString(metric.text)) + AttributedString(metric.rest) + details
     }

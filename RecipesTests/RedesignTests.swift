@@ -52,6 +52,30 @@ struct StepIngredientsTests {
     #expect(
       used[2] == ["1 cup arborio rice", "1 shallot, minced", "2 cloves garlic, minced", "2 tbsp butter"])
   }
+
+  @Test(arguments: [
+    ("Couper le pain en tranches.", ["1/2 lb de bacon en tranches", "1 pain"], ["1 pain"]),
+    ("Garnir avec le bacon cuit.", ["1/2 lb de bacon en tranches", "1 pain"], ["1/2 lb de bacon en tranches"]),
+    ("Faire revenir les oignons.", ["2 oignons", "3 oignons verts"], ["2 oignons"]),
+    ("Parsemer d'oignons verts.", ["2 oignons", "3 oignons verts"], ["3 oignons verts"]),
+    ("Fry the onions.", ["1 red onion", "1 yellow onion"], ["1 red onion", "1 yellow onion"]),
+    ("Fry the mushrooms.", ["8 oz cremini mushrooms", "1 oz dried porcini mushrooms"],
+      ["8 oz cremini mushrooms", "1 oz dried porcini mushrooms"]),
+    ("Pour in the stock.", ["2 cups chicken stock", "1 lb chicken thighs"], ["2 cups chicken stock"]),
+    ("Brown the chicken.", ["2 cups chicken stock", "1 lb chicken thighs"], ["1 lb chicken thighs"]),
+    ("Top with parmesan.", ["1/2 cup parmesan cheese", "1 cup cream cheese"], ["1/2 cup parmesan cheese"]),
+    ("Add the lemon juice.", ["1 lemon", "2 tbsp olive oil"], ["1 lemon"]),
+    ("Simmer the sauce.", ["2 tbsp soy sauce"], []),
+    ("Fold in the flour mixture.", ["2 cups flour"], []),
+  ])
+  func findsOnlyWhatAStepMentions(step: String, ingredients: [String], used: [String]) {
+    var recipe = RecipeDetails.empty
+    recipe.ingredients = ingredients.map {
+      RecipeIngredient(id: UUID(), recipeId: recipe.id, text: $0)
+    }
+    let step = RecipeInstruction(id: UUID(), recipeId: recipe.id, text: step)
+    #expect(recipe.ingredients(usedIn: step).map(\.text) == used)
+  }
 }
 
 struct IngredientMatchTests {

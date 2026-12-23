@@ -15,7 +15,7 @@ struct MetricAmountTests {
     ("1 cup coconut milk", "240 ml coconut milk (245 g, 1 cup)"),
     ("1 tsp salt", "6 g salt (5 ml, 1 tsp)"),
     ("1/8 tsp black pepper", "300 mg black pepper (0.5 ml, 1/8 tsp)"),
-    ("8 oz cremini mushrooms", "227 g cremini mushrooms (725 ml, 8 oz)"),
+    ("8 oz cremini mushrooms", "227 g cremini mushrooms (8 oz)"),
     ("3 lb chicken thighs", "1.36 kg chicken thighs (3 lb)"),
     ("8 oz milk", "235 ml milk (240 g, 8 oz)"),
     ("1 stick butter", "113 g butter (120 ml, 1 stick)"),
@@ -26,12 +26,15 @@ struct MetricAmountTests {
     ("1 cup / 237 ml milk", "237 ml milk (240 g, 1 cup)"),
     ("1 cup flour (125 g), sifted", "125 g flour, sifted (240 ml, 1 cup)"),
     ("1 cup (8 oz / 227 g) butter", "227 g butter (240 ml, 1 cup)"),
-    ("12 oz (340 g) mushrooms", "340 g mushrooms (1.09 L, 12 oz)"),
-    ("12 oz mushrooms (340 g)", "340 g mushrooms (1.09 L, 12 oz)"),
-    ("340 g (12 oz) mushrooms", "340 g mushrooms (1.09 L, 12 oz)"),
-    ("340g (about 12 oz) mushrooms, sliced", "340 g mushrooms, sliced (1.09 L, 12 oz)"),
-    ("340 g mushrooms (12 oz)", "340 g mushrooms (1.09 L, 12 oz)"),
-    ("340 g / 12 oz mushrooms", "340 g mushrooms (1.09 L, 12 oz)"),
+    ("12 oz (340 g) mushrooms", "340 g mushrooms (12 oz)"),
+    ("12 oz mushrooms (340 g)", "340 g mushrooms (12 oz)"),
+    ("340 g (12 oz) mushrooms", "340 g mushrooms (12 oz)"),
+    ("340g (about 12 oz) mushrooms, sliced", "340 g mushrooms, sliced (12 oz)"),
+    ("340 g mushrooms (12 oz)", "340 g mushrooms (12 oz)"),
+    ("340 g / 12 oz mushrooms", "340 g mushrooms (12 oz)"),
+    // A weight of vegetables has no dependable volume, but the recipe can give one.
+    ("1 cup sliced mushrooms", "75 g sliced mushrooms (240 ml, 1 cup)"),
+    ("150 g oignons (1 tasse)", "150 g oignons (250 ml, 1 tasse)"),
     ("250 g flour (2 cups)", "250 g flour (480 ml, 2 cups)"),
     ("20 g fresh basil leaves (1/2 cup)", "20 g fresh basil leaves (120 ml, 1/2 cup)"),
     ("1 (14 oz) can tomatoes", "1 (397 g) can tomatoes"),
@@ -56,7 +59,7 @@ struct MetricAmountTests {
     ("250 ml milk", "250 ml milk (255 g)"),
     ("250 g milk", "250 g milk (245 ml)"),
     ("250 ml (260 g) milk", "250 ml milk (260 g)"),
-    ("340 g (340 g) mushrooms", "340 g mushrooms (1.09 L)"),
+    ("340 g (340 g) mushrooms", "340 g mushrooms"),
     ("1 cup (20 g) fresh basil", "20 g fresh basil (240 ml, 1 cup)"),
     ("1 cup (8 oz) sour cream", "227 g sour cream (240 ml, 1 cup / 8 oz)"),
     // Not the ingredient's amount.
@@ -76,9 +79,10 @@ struct MetricAmountTests {
   }
 
   @Test func scalesBeforeRounding() {
+    #expect(shown("2 chicken breasts (1 lb)", scale: 2) == "4 chicken breasts (907 g)")
     #expect(shown("1 cup flour", scale: 2) == "240 g flour (480 ml, 2 cup)")
     #expect(shown("1 cup (125 g) flour", scale: 2) == "250 g flour (480 ml, 2 cup)")
-    #expect(shown("340 g (12 oz) mushrooms", scale: 2) == "680 g mushrooms (2.18 L, 24 oz)")
+    #expect(shown("340 g (12 oz) mushrooms", scale: 2) == "680 g mushrooms (24 oz)")
     #expect(shown("1/8 tsp salt", scale: 4) == "3 g salt (2.5 ml, ½ tsp)")
   }
 
@@ -93,6 +97,17 @@ struct MetricAmountTests {
     ("1 (14 oz) can tomatoes", "2 (14 oz) can tomatoes"),
     ("2 lb steaks (8 oz each)", "4 lb steaks (8 oz each)"),
     ("1 cup water, in a pot (3 L)", "2 cup water, in a pot (3 L)"),
+    // What they weigh together, and not each.
+    ("2 chicken breasts (200 g)", "4 chicken breasts (400 g)"),
+    ("3 tomatoes (about 1 lb), diced", "6 tomatoes (about 2 lb), diced"),
+    ("2 blancs de poulet (200 g)", "4 blancs de poulet (400 g)"),
+    ("2 large onions (300 g)", "4 large onions (600 g)"),
+    ("1 pot roast (3 lb)", "2 pot roast (6 lb)"),
+    ("4 salmon fillets (6 oz each)", "8 salmon fillets (6 oz each)"),
+    ("2 (200 g) chicken breasts", "4 (200 g) chicken breasts"),
+    ("2 large (200 g) chicken breasts", "4 large (200 g) chicken breasts"),
+    ("2 cans (400 g) tomatoes", "4 cans (400 g) tomatoes"),
+    ("2 boîtes de tomates (400 g)", "4 boîtes de tomates (400 g)"),
     ("2 eggs", "4 eggs"), ("Salt", "Salt"),
   ])
   func scalesEveryAmount(ingredient: String, expected: String) {

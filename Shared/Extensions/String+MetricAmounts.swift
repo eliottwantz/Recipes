@@ -15,7 +15,8 @@ enum MetricAmounts {
 struct MetricAmount {
   /// "120 g", or "240 ml" for liquids.
   let text: String
-  /// The same in the other measure, such as "240 ml", when the food's weight is known.
+  /// The same in the other measure, such as "240 ml", when the food's weight is known. Vegetables
+  /// only have a volume when the recipe gives one.
   let other: String?
   /// "1 cup", for whoever wants to check or has no scale. `nil` when the recipe is only in metric.
   let original: String?
@@ -28,7 +29,10 @@ struct MetricAmount {
   let sizeOfOther: Double?
 
   /// What to show in parentheses after the ingredient.
-  var details: [String] { [other, original].compactMap(\.self) }
+  var details: String? {
+    let details = [other, original].compactMap(\.self)
+    return details.isEmpty ? nil : details.joined(separator: ", ")
+  }
 }
 
 extension String {
@@ -107,7 +111,7 @@ extension String {
 
     if let food {
       if weight == nil { weight = volume?.converted(by: food.gramsPerMilliliter) }
-      if volume == nil { volume = weight?.converted(by: 1 / food.gramsPerMilliliter) }
+      if volume == nil, !food.isInPieces { volume = weight?.converted(by: 1 / food.gramsPerMilliliter) }
     }
 
     // Liquids go in a jug, unless the recipe weighs them. The rest goes on a scale.
@@ -131,7 +135,8 @@ extension String {
       let isStatedInMetric = stated.contains { $0.unit.isMetric }
       originals = [own] + (isStatedInMetric ? [] : stated.map { $0.amount.scaled(by: scale) })
     }
-    guard other != nil || !originals.isEmpty else { return nil }
+    // Without either, there's still "340 g (340 g)" to write once.
+    guard other != nil || !stated.isEmpty || !originals.isEmpty else { return nil }
 
     return MetricAmount(
       text: shown.text(isVolume: isLiquid), other: other?.text(isVolume: !isLiquid),
@@ -162,7 +167,7 @@ extension String {
   /// An ingredient as the app shows it, such as "120 g flour (240 ml, 1 cup)".
   func ingredientText(scaledBy scale: Double, metric: Bool) -> String {
     if metric, let amount = metricAmount(scaledBy: scale) {
-      return "\(amount.text)\(amount.rest) (\(amount.details.joined(separator: ", ")))"
+      return amount.text + amount.rest + (amount.details.map { " (\($0))" } ?? "")
     }
     let scaled = scaledIngredient(by: scale).map { $0.amount + $0.rest } ?? self
     // For "1 (14 oz) can tomatoes".
@@ -170,13 +175,17 @@ extension String {
   }
 
   /// Multiplies the amount an ingredient starts with, wherever it's written: all of "1 cup plus
-  /// 2 tbsp flour", and both of "340 g (12 oz) mushrooms". The size of a can stays the same.
+  /// 2 tbsp flour", and both of "340 g (12 oz) mushrooms" and "2 chicken breasts (200 g)". The size
+  /// of a can stays the same.
   func scaledIngredient(by scale: Double) -> (amount: String, rest: String)? {
     let first = parseIngredient()
     guard let end = first.quantityUnitRange?.upperBound else { return nil }
     var amount = String(self[..<end]).parseIngredient().scaled(by: scale)
     var rest = String(self[end...])
-    guard let unit = first.unit.flatMap(KitchenUnit.init) else { return (amount, rest) }
+    guard let unit = first.unit.flatMap(KitchenUnit.init) else {
+      if let total = OtherAmounts(in: rest), total.isTotal { rest = total.scaled(by: scale) }
+      return (amount, rest)
+    }
 
     while first.amounts.count == 1,
       let separator = rest.prefixMatch(of: /\s*(?:(?:plus|and|et|\+|&)\s+)?/.ignoresCase())
@@ -293,6 +302,8 @@ private struct OtherAmounts {
   let rest: String
   /// Whether they directly follow the first amount. Further on, they could be about something else.
   let isAdjacent: Bool
+  /// Whether more than a size, such as "large", comes before them.
+  private let hasNameBefore: Bool
 
   /// The text with them multiplied.
   func scaled(by scale: Double) -> String {
@@ -304,6 +315,16 @@ private struct OtherAmounts {
       remaining = remaining[range.upperBound...]
     }
     return result + remaining
+  }
+
+  /// Whether they're how much counted things weigh together: "2 chicken breasts (200 g)", but not
+  /// "2 cans (400 g) tomatoes", "2 (200 g) chicken breasts" or "2 large (200 g) chicken breasts".
+  var isTotal: Bool {
+    let name = rest.prefix { !",;:.".contains($0) }.lowercased()
+      .folding(options: .diacriticInsensitive, locale: nil)
+    let isOfEach =
+      /\b(?:cans?|tins?|jars?|packages?|packets?|packs?|pkgs?|box(?:es)?|bags?|bottles?|cartons?|containers?|tubs?|tubes?|blocks?|balls?|each|apiece|boites?|conserves?|bocaux|bocal|pots?(?!\s+roast)|paquets?|sachets?|sacs?|bouteilles?|briques?|barquettes?|boules?|chacune?)\b/
+    return hasNameBefore && !name.contains(isOfEach)
   }
 
   /// Whether they repeat the first amount, rather than being about something else further on.
@@ -325,6 +346,12 @@ private struct OtherAmounts {
     return value.isClose(to: otherValue)
   }
 
+  private static let sizes: Set<Substring> = [
+    "large", "medium", "small", "big", "whole", "fresh", "thick", "thin", "gros", "grosse",
+    "grosses", "grand", "grands", "grande", "grandes", "moyen", "moyens", "moyenne", "moyennes",
+    "petit", "petits", "petite", "petites",
+  ]
+
   init?(in text: String) {
     self.text = text
     if let match = text.prefixMatch(
@@ -343,6 +370,8 @@ private struct OtherAmounts {
       guard !amounts.isEmpty, amounts.count == pieces.count else { return nil }
       let before = String(match.1).replacing(/\s+$/, with: "")
       isAdjacent = before.isEmpty
+      hasNameBefore = !before.trimmingCharacters(in: .whitespaces).lowercased()
+        .split(separator: " ").allSatisfy(Self.sizes.contains)
       rest = before + text[match.range.upperBound...]
     } else if let slash = text.prefixMatch(of: /\s*\/\s*/) {
       let amount = String(text[slash.range.upperBound...]).parseIngredient()
@@ -351,6 +380,7 @@ private struct OtherAmounts {
       else { return nil }
       amounts = [(String(amount.text[..<end]).parseIngredient(), unit)]
       isAdjacent = true
+      hasNameBefore = false
       rest = String(amount.text[end...])
     } else {
       return nil

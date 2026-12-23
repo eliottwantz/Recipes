@@ -412,12 +412,19 @@ private struct CookingStepPage: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
-        HStack(spacing: 8) {
-          Text("Step \(number) of \(count)")
-            .foregroundStyle(.tint)
-          if let section = instruction.section {
-            Text(verbatim: "·")
-            Text(section)
+        // Side by side, a long section name would be split in the middle of a word.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 8) {
+            stepNumber
+            if let section = instruction.section {
+              Text(verbatim: "·")
+              Text(section)
+            }
+          }
+          .lineLimit(1)
+          VStack(alignment: .leading, spacing: 4) {
+            stepNumber
+            if let section = instruction.section { Text(section) }
           }
         }
         .font(.subheadline.weight(.bold).monospaced())
@@ -465,6 +472,11 @@ private struct CookingStepPage: View {
     .scrollIndicators(.hidden)
   }
 
+  private var stepNumber: some View {
+    Text("Step \(number) of \(count)")
+      .foregroundStyle(.tint)
+  }
+
   private func ingredientRow(_ ingredient: RecipeIngredient) -> some View {
     let isChecked = checkedIDs.contains(ingredient.id)
     return Button {
@@ -508,15 +520,27 @@ private struct StepButtons: View {
 
   private var isLast: Bool { step >= count - 1 }
 
+  private func nextLabel(_ title: LocalizedStringKey) -> some View {
+    HStack(spacing: 10) {
+      Text(title).lineLimit(1)
+      Image(systemName: isLast ? "checkmark" : "arrow.right")
+    }
+  }
+
   var body: some View {
     HStack(spacing: 10) {
       Button {
         withAnimation { step -= 1 }
       } label: {
-        Label("Back", systemImage: "arrow.left")
-          .font(.title3.weight(.bold))
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .contentShape(.rect)
+        ViewThatFits(in: .horizontal) {
+          Label("Back", systemImage: "arrow.left")
+            .lineLimit(1)
+          Label("Back", systemImage: "arrow.left")
+            .labelStyle(.iconOnly)
+        }
+        .font(.title3.weight(.bold))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(.rect)
       }
       .foregroundStyle(.white)
       .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
@@ -527,9 +551,9 @@ private struct StepButtons: View {
       Button {
         if isLast { onFinish() } else { withAnimation { step += 1 } }
       } label: {
-        HStack(spacing: 10) {
-          Text(isLast ? "Done" : "Next step")
-          Image(systemName: isLast ? "checkmark" : "arrow.right")
+        ViewThatFits(in: .horizontal) {
+          nextLabel(isLast ? "Done" : "Next step")
+          nextLabel(isLast ? "Done" : "Next")
         }
         .font(.title3.weight(.heavy))
         .frame(maxWidth: .infinity, maxHeight: .infinity)

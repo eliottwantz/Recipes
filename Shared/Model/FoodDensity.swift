@@ -8,15 +8,21 @@ import Foundation
 /// How to measure a food: liquids by volume, the rest on a scale.
 enum FoodMeasure: Equatable {
   case liquid(gramsPerCup: Double)
-  case solid(gramsPerCup: Double)
+  /// Pieces of vegetables and fruit leave gaps that depend on how they're cut, so nobody measures
+  /// a weight of them in a jug.
+  case solid(gramsPerCup: Double, isInPieces: Bool = false)
 
   var isLiquid: Bool {
     if case .liquid = self { true } else { false }
   }
 
+  var isInPieces: Bool {
+    if case .solid(_, isInPieces: true) = self { true } else { false }
+  }
+
   var gramsPerMilliliter: Double {
     switch self {
-    case .liquid(let gramsPerCup), .solid(let gramsPerCup): gramsPerCup / 240
+    case .liquid(let gramsPerCup), .solid(let gramsPerCup, _): gramsPerCup / 240
     }
   }
 
@@ -106,20 +112,15 @@ enum FoodMeasure: Equatable {
     // Grains, beans and nuts
     "rice": 198, "cooked rice": 160, "wild rice": 160, "cauliflower rice": 0, "quinoa": 170,
     "cooked quinoa": 185, "couscous": 175, "bulgur": 150, "oats": 90, "oatmeal": 90,
-    "lentils": 190, "chickpeas": 165, "beans": 180, "green beans": 110, "vanilla beans": 0,
-    "coffee beans": 85, "bean sprouts": 100, "peas": 140, "split peas": 200, "corn": 150,
+    "lentils": 190, "chickpeas": 165, "beans": 180, "vanilla beans": 0,
+    "coffee beans": 85, "peas": 140, "split peas": 200, "corn": 150,
     "corn kernels": 150, "almonds": 140, "sliced almonds": 90, "slivered almonds": 115,
     "walnuts": 115, "pecans": 110, "cashews": 135, "peanuts": 145, "hazelnuts": 135,
     "pistachios": 125, "pine nuts": 135, "sesame seeds": 144, "chia seeds": 170,
     "poppy seeds": 140, "sunflower seeds": 140, "pumpkin seeds": 130, "flax seeds": 160,
     "flaxseed": 160, "shredded coconut": 85, "coconut flakes": 60, "raisins": 150,
-    "cranberries": 100, "dried cranberries": 120,
-    // Vegetables and fruit
-    "onion": 150, "carrot": 130, "celery": 110, "bell pepper": 150, "tomatoes": 180,
-    "tomato": 180, "cherry tomatoes": 150, "grape tomatoes": 150, "sun dried tomatoes": 110,
-    "mushrooms": 75, "dried mushrooms": 0, "spinach": 30, "frozen spinach": 155,
-    "cooked spinach": 180, "broccoli": 90, "broccoli florets": 90, "blueberries": 145,
-    "strawberries": 150, "raspberries": 125, "garlic": 136, "ginger": 90, "zest": 96,
+    "dried cranberries": 120,
+    "sun dried tomatoes": 110, "dried mushrooms": 0, "garlic": 136, "ginger": 90, "zest": 96,
     // Salt and spices. Coarse salts vary too much from one brand to the next.
     "salt": 288, "kosher salt": 0, "coarse salt": 0, "flaky salt": 0, "flaky sea salt": 0,
     "coarse sea salt": 0, "rock salt": 0, "celery salt": 230, "garlic salt": 230,
@@ -129,6 +130,12 @@ enum FoodMeasure: Equatable {
     "chili powder": 130, "curry powder": 100, "ground coriander": 86, "garam masala": 100,
     "allspice": 90, "cardamom": 96, "ground cloves": 100, "garlic powder": 150,
     "onion powder": 115, "dried oregano": 48, "dried thyme": 48, "dried basil": 34,
+  ], pieces: [
+    "onion": 150, "carrot": 130, "celery": 110, "bell pepper": 150, "tomatoes": 180,
+    "tomato": 180, "cherry tomatoes": 150, "grape tomatoes": 150, "mushrooms": 75, "spinach": 30,
+    "frozen spinach": 155, "cooked spinach": 180, "broccoli": 90, "broccoli florets": 90,
+    "green beans": 110, "bean sprouts": 100, "blueberries": 145, "strawberries": 150,
+    "raspberries": 125, "cranberries": 100,
   ], liquids: [
     "water": 240, "milk": 245, "buttermilk": 245, "cream": 238, "half": 242, "oil": 218,
     "broth": 240, "stock": 240, "juice": 248, "vinegar": 240, "wine": 238, "beer": 240,
@@ -155,16 +162,18 @@ enum FoodMeasure: Equatable {
     "concentré de tomate": 262, "pâte de tomate": 262, "sauce tomate": 245, "pâte de curry": 240,
     "riz": 198, "riz cuit": 160, "quinoa": 170, "couscous": 175, "boulgour": 150,
     "flocons d'avoine": 90, "avoine": 90, "lentilles": 190, "pois chiches": 165,
-    "haricots verts": 110, "petits pois": 140, "maïs": 150, "amandes": 140,
+    "petits pois": 140, "maïs": 150, "amandes": 140,
     "amandes effilées": 90, "noix": 115, "noix de pécan": 110, "noix de cajou": 135,
     "noix de coco": 85, "noix de muscade": 106, "noisettes": 135, "raisins secs": 150,
-    "graines de sésame": 144, "graines de chia": 170, "oignon": 150, "carotte": 130,
-    "céleri": 110, "tomates": 180, "tomates cerises": 150, "tomates séchées": 110,
-    "champignons": 75, "champignons séchés": 0, "épinards": 30, "bleuets": 145,
-    "myrtilles": 145, "fraises": 150, "framboises": 125, "ail": 136, "gingembre": 90,
+    "graines de sésame": 144, "graines de chia": 170, "tomates séchées": 110,
+    "champignons séchés": 0, "ail": 136, "gingembre": 90,
     "sel": 288, "gros sel": 0, "fleur de sel": 0, "sel casher": 0, "poivre": 110,
     "cannelle": 125, "cumin": 100, "paprika": 110, "curcuma": 145, "muscade": 106,
     "piment de Cayenne": 86, "ail en poudre": 150,
+  ], pieces: [
+    "oignon": 150, "carotte": 130, "céleri": 110, "tomates": 180, "tomates cerises": 150,
+    "champignons": 75, "épinards": 30, "haricots verts": 110, "bleuets": 145, "myrtilles": 145,
+    "fraises": 150, "framboises": 125,
   ], liquids: [
     "eau": 240, "lait": 245, "lait concentré": 256, "crème": 238, "babeurre": 245, "huile": 218,
     "bouillon": 240, "jus": 248, "vinaigre": 240, "vin": 238, "bière": 240, "cidre": 245,
@@ -176,13 +185,15 @@ enum FoodMeasure: Equatable {
   private static let longestName = 4
 
   private static func table(
-    _ solids: KeyValuePairs<String, Double>, liquids: KeyValuePairs<String, Double>
+    _ solids: KeyValuePairs<String, Double>, pieces: KeyValuePairs<String, Double>,
+    liquids: KeyValuePairs<String, Double>
   ) -> [String: FoodMeasure] {
     func key(_ name: String) -> String {
       words(in: name).filter { !fillers.contains($0) }.joined(separator: " ")
     }
     let measures =
       solids.map { (key($0.key), FoodMeasure.solid(gramsPerCup: $0.value)) }
+      + pieces.map { (key($0.key), FoodMeasure.solid(gramsPerCup: $0.value, isInPieces: true)) }
       + liquids.map { (key($0.key), FoodMeasure.liquid(gramsPerCup: $0.value)) }
     return Dictionary(measures) { first, _ in first }
   }

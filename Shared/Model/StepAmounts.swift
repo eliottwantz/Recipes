@@ -43,6 +43,14 @@ extension RecipeDetails {
   }
 }
 
+extension RecipeDetails {
+  /// The ingredients a step mentions, in the recipe's order.
+  func ingredients(usedIn step: RecipeInstruction) -> [RecipeIngredient] {
+    let used = StepWords(step.text).uses(of: ingredients.map { IngredientName($0.text) })
+    return ingredients.indices.filter(used.contains).map { ingredients[$0] }
+  }
+}
+
 /// A part of a step to replace.
 private struct StepEdit {
   let range: Range<String.Index>
@@ -164,6 +172,8 @@ private struct Word {
     "sauce", "paste", "powder", "seed", "flake", "extract", "juice", "mix", "stock", "zest",
     "pate", "poudre", "graine", "extrait", "jus", "zeste", "water", "eau",
   ]
+  /// What a step calls the dish itself.
+  static let dishes: Set = ["sauce", "mix", "melange"]
 }
 
 /// The words of a step, to find ingredients in.
@@ -191,22 +201,58 @@ private struct StepWords {
     words = Word.all(in: text)
   }
 
+  /// The ingredients that are mentioned, all of them when a name could mean several: "onions" for
+  /// red and yellow onions, but not for green onions when there are also plain ones.
+  func uses(of names: [IngredientName]) -> Set<Int> {
+    var uses: Set<Int> = []
+    var start = 0
+    while start < words.count {
+      let found = candidates(at: start, in: names)
+      guard let longest = found.first?.end else {
+        // Not enough to give it an amount, but enough to list it: "the stock" for chicken stock.
+        let word = words[start]
+        let named = names.indices.filter { names[$0].words.contains(word.stem) }
+        if named.count == 1, !word.isConnector, !Word.vague.contains(word.stem),
+          !Word.countNouns.contains(word.stem), !Word.dishes.contains(word.stem)
+        {
+          uses.insert(named[0])
+        }
+        start += 1
+        continue
+      }
+      let exact = found.filter { $0.share == 1 }
+      if mention(of: found[0].ingredient, start..<longest) != nil {
+        uses.formUnion((exact.isEmpty ? found : exact).map(\.ingredient))
+      }
+      start = longest
+    }
+    return uses
+  }
+
+  /// The ingredients that the words from here could mean, only those matching the most words.
+  private func candidates(
+    at start: Int, in names: [IngredientName]
+  ) -> [(ingredient: Int, end: Int, share: Double)] {
+    let found = names.indices.compactMap { index -> (ingredient: Int, end: Int, share: Double)? in
+      let name = names[index]
+      let end = endOfRun(from: start, in: name.words)
+      let run = words[start..<end].filter { !$0.isConnector }.map(\.stem)
+      guard !run.isEmpty, name.isMeant(by: run) else { return nil }
+      return (index, end, Double(Set(run).count) / Double(Set(name.words).count))
+    }
+    let longest = found.map(\.end).max()
+    return found.filter { $0.end == longest }
+  }
+
   func mentions(of names: [IngredientName]) -> [Mention] {
     var mentions: [Mention] = []
     var start = 0
     while start < words.count {
-      let found = names.indices.compactMap { index -> (ingredient: Int, end: Int, share: Double)? in
-        let name = names[index]
-        let end = endOfRun(from: start, in: name.words)
-        let run = words[start..<end].filter { !$0.isConnector }.map(\.stem)
-        guard !run.isEmpty, name.isMeant(by: run) else { return nil }
-        return (index, end, Double(Set(run).count) / Double(Set(name.words).count))
-      }
-      guard let longest = found.map(\.end).max() else {
+      let candidates = candidates(at: start, in: names)
+      guard let longest = candidates.first?.end else {
         start += 1
         continue
       }
-      let candidates = found.filter { $0.end == longest }
       let share = candidates.map(\.share).max()!
       let best = candidates.filter { $0.share == share }
       if best.count == 1, let mention = mention(of: best[0].ingredient, start..<longest) {
