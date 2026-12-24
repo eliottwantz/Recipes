@@ -59,7 +59,7 @@ struct RecipeCookingScreen: View {
                 .padding(.top, 12)
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            pages
+            steps
               .toastPresenter()
             TutorialBubble()
               .padding(.bottom, 8)
@@ -94,6 +94,7 @@ struct RecipeCookingScreen: View {
               showsTimers = false
               showsIngredients.toggle()
             }
+            .disabled(tutorial != nil)
           }
         }
       }
@@ -148,30 +149,47 @@ struct RecipeCookingScreen: View {
 
   // MARK: - Steps
 
-  private var pages: some View {
+  @ViewBuilder private var steps: some View {
+    if let tutorial {
+      // Not in pages, which can't be kept from being swiped.
+      page(at: step.wrappedValue)
+        .id(step.wrappedValue)
+        .transition(.push(from: .trailing))
+        .contentShape(.rect)
+        .simultaneousGesture(
+          DragGesture(minimumDistance: 30).onEnded { drag in
+            let distance = drag.translation
+            guard tutorial.lesson.allowsNextStep, tutorial.lesson != .sayNext,
+              distance.width < -50, -distance.width > abs(distance.height)
+            else { return }
+            goToStep(step.wrappedValue + 1)
+          })
+    } else {
+      TabView(selection: step) {
+        ForEach(Array(instructions.enumerated()), id: \.element.id) { index, _ in
+          Tab(value: index) { page(at: index) }
+        }
+      }
+      .tabViewStyle(.page(indexDisplayMode: .never))
+    }
+  }
+
+  private func page(at index: Int) -> some View {
     let texts = recipeDetails.stepTexts(scaledBy: scaleFactor, metric: showsMetric)
     let highlighted =
       answer.flatMap { $0.toast == ToastManager.shared.currentToast?.id ? $0.ingredients : nil } ?? []
-    let timers = TimerManager.shared.timers
-    return TabView(selection: step) {
-      ForEach(Array(instructions.enumerated()), id: \.element.id) { index, instruction in
-        Tab(value: index) {
-          CookingStepPage(
-            number: index + 1, count: instructions.count, instruction: instruction,
-            text: texts[index],
-            ingredients: recipeDetails.ingredients(usedIn: instruction), scaleFactor: scaleFactor,
-            highlightedIDs: highlighted,
-            timers: CookingTimer.countingDown(
-              timers, in: recipeDetails.id, step: index, at: .now),
-            checkedIDs: $checkedIngredients
-          ) { timeIndex, time in
-            // Tapping a time in the step is asking for that timer.
-            startTimer(seconds: time.totalSeconds, step: index, stepTime: timeIndex)
-          }
-        }
-      }
+    let instruction = instructions[index]
+    return CookingStepPage(
+      number: index + 1, count: instructions.count, instruction: instruction, text: texts[index],
+      ingredients: recipeDetails.ingredients(usedIn: instruction), scaleFactor: scaleFactor,
+      highlightedIDs: highlighted,
+      timers: CookingTimer.countingDown(
+        TimerManager.shared.timers, in: recipeDetails.id, step: index, at: .now),
+      checkedIDs: $checkedIngredients
+    ) { timeIndex, time in
+      // Tapping a time in the step is asking for that timer.
+      startTimer(seconds: time.totalSeconds, step: index, stepTime: timeIndex)
     }
-    .tabViewStyle(.page(indexDisplayMode: .never))
   }
 
   // MARK: - Timers
@@ -188,6 +206,7 @@ struct RecipeCookingScreen: View {
     }
     .sensoryFeedback(.success, trigger: timerCount) { $1 > $0 }
     .badge(timerCount)
+    .disabled(tutorial != nil)
   }
 
   private func goToStep(_ index: Int) {
@@ -230,7 +249,9 @@ struct RecipeCookingScreen: View {
         .symbolEffect(.wiggle, options: .repeat(.periodic(delay: 1.5)), isActive: isTaught)
         .foregroundStyle(isOn ? Color.green : .primary)
     }
-    .tint(isOn ? .green : nil)
+    .tint(isOn ? .green : isTaught ? .tutorial : nil)
+    .tutorialProminent(isTaught)
+    .disabled(!tutorial.allows(.handsFree))
     .popoverTip(
       tutorial == nil && FaceTrackingManager.isSupported ? FaceGesturesTip() : nil,
       arrowEdge: .top)
@@ -243,14 +264,17 @@ struct RecipeCookingScreen: View {
     .popover(isPresented: $showsHandsFreeOptions) {
       VStack(alignment: .leading, spacing: 20) {
         handsFreeToggle("Read Steps Aloud", systemImage: "speaker.wave.2", isOn: readsSteps)
+          .disabledInTutorial()
         handsFreeToggle(
           "Voice Control", systemImage: "mic", isOn: usesVoiceControl,
           note: voiceNote, isError: voiceError != nil)
+          .disabled(!tutorial.allows(.handsFree))
         if FaceTrackingManager.isSupported {
           handsFreeToggle(
             "Face Gestures", systemImage: "face.smiling", isOn: usesGestures,
             note: faceTracking.isTracking
               ? Text("Wink to change step, raise your eyebrows for its timer") : nil)
+            .disabledInTutorial()
         }
       }
       .tint(.green)
@@ -349,6 +373,9 @@ struct RecipeCookingScreen: View {
   }
 
   private func handle(_ command: VoiceCommand) {
+    if let tutorial {
+      guard case .next = command, tutorial.lesson.allowsNextStep else { return }
+    }
     switch command {
     case .next where step.wrappedValue < instructions.count - 1:
       withAnimation { step.wrappedValue += 1 }
@@ -449,6 +476,7 @@ private struct CookingStepPage: View {
 
   /// The timer whose time was tapped.
   @State private var tappedTimer: CookingTimer?
+  @Environment(Tutorial.self) private var tutorial: Tutorial?
 
   @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
     TemperatureScale.isFahrenheitFirstByDefault
@@ -480,6 +508,7 @@ private struct CookingStepPage: View {
           text: text.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric),
           timers: timers
         ) { index, time in
+          guard tutorial.allows(.timer) else { return }
           if let timer = timers[index], !timer.hasEnded(at: .now) {
             tappedTimer = timer
           } else {
@@ -504,6 +533,7 @@ private struct CookingStepPage: View {
               .padding(.bottom, 4)
             ForEach(ingredients) { ingredient in
               ingredientRow(ingredient)
+                .disabledInTutorial()
             }
           }
           .padding(.top, 10)
@@ -562,6 +592,7 @@ private struct StepButtons: View {
   @Binding var step: Int
   let count: Int
   let onFinish: () -> Void
+  @Environment(Tutorial.self) private var tutorial: Tutorial?
 
   private var isLast: Bool { step >= count - 1 }
 
@@ -591,7 +622,8 @@ private struct StepButtons: View {
       .background(.white.opacity(0.12), in: .rect(cornerRadius: 24))
       .frame(width: 116)
       .disabled(step == 0)
-      .opacity(step == 0 ? 0.4 : 1)
+      .opacity(step == 0 || tutorial != nil ? 0.4 : 1)
+      .disabledInTutorial()
 
       Button {
         if isLast { onFinish() } else { withAnimation { step += 1 } }
@@ -606,7 +638,8 @@ private struct StepButtons: View {
       }
       .foregroundStyle(.black)
       .background(.tint, in: .rect(cornerRadius: 24))
-      .tutorialHighlight(
+      .opacity(tutorial.allows(.timerRefused, .timerRuns, .voiceRefused, .nextStep, .lastStep) ? 1 : 0.4)
+      .tutorialTarget(
         .timerRefused, .timerRuns, .voiceRefused, .nextStep, .lastStep, cornerRadius: 24)
     }
     .buttonStyle(.plain)

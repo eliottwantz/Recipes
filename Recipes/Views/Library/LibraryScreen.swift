@@ -26,6 +26,8 @@ struct LibraryScreen: View {
   }
   @State private var errorMessage: String?
   @Environment(\.dynamicTypeSize) private var typeSize
+  /// While it's shown with the practice recipe, over the real one.
+  @Environment(Tutorial.self) private var tutorial: Tutorial?
 
   private let timerManager = TimerManager.shared
 
@@ -39,24 +41,28 @@ struct LibraryScreen: View {
       case .name: filtered.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
       case .createdAt: filtered.sorted { $0.createdAt < $1.createdAt }
       }
-    return isAscending ? sorted : sorted.reversed()
+    let ordered = isAscending ? sorted : sorted.reversed()
+    // First, so that it's on screen.
+    if let tutorial, tutorial.hasAddedRecipe { return [tutorial.recipe.recipe] + ordered }
+    return ordered
   }
 
   var body: some View {
     @Bindable var appRouter = AppRouter.shared
 
-    NavigationStack(path: $appRouter.path) {
+    NavigationStack(path: tutorial == nil ? $appRouter.path : .constant([])) {
       ScrollView {
         VStack(alignment: .leading, spacing: 22) {
-          if !timerManager.timers.isEmpty, !isSelecting, query.isEmpty {
+          if tutorial == nil, !timerManager.timers.isEmpty, !isSelecting, query.isEmpty {
             CookingNowSection(timers: timerManager.timers)
           }
-          if let plan = MealPlanner.shared.plan, !isSelecting, query.isEmpty {
+          if tutorial == nil, let plan = MealPlanner.shared.plan, !isSelecting, query.isEmpty {
             MealCard(plan: plan)
           }
-          if !isSelecting, query.isEmpty { tip }
+          if tutorial == nil, !isSelecting, query.isEmpty { tip }
           if recipes.count > 3 {
             FilterChips(recipes: recipes, filter: $filter)
+              .disabledInTutorial()
           }
           grid
         }
@@ -66,10 +72,8 @@ struct LibraryScreen: View {
       .overlay { emptyState }
       .navigationTitle(isSelecting && isChoosingMeal ? "Choose dishes" : "Recipes")
       .toolbarTitleDisplayMode(.inlineLarge)
-      .searchable(
-        text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
-        prompt: "Recipes, ingredients, cuisines"
-      )
+      .modifier(LibrarySearch(text: $searchText, isOn: tutorial == nil))
+      .safeAreaBar(edge: .bottom) { TutorialBubble().padding(.bottom, 8) }
       .task(id: query) {
         guard !query.isEmpty else { return }
         do {
@@ -125,7 +129,12 @@ struct LibraryScreen: View {
     let width: CGFloat = typeSize.isAccessibilitySize ? 300 : 158
     return LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 12)], spacing: 12) {
       ForEach(visibleRecipes) { recipe in
-        if isSelecting {
+        if let tutorial {
+          let isPractice = recipe.id == tutorial.recipe.id
+          Button(action: tutorial.openRecipe) { RecipeCard(recipe: recipe) }
+            .buttonStyle(.plain)
+            .tutorialTarget(.openRecipe, cornerRadius: 22, isTarget: isPractice)
+        } else if isSelecting {
           Button {
             selection.formSymmetricDifference([recipe.id])
           } label: {
@@ -152,7 +161,11 @@ struct LibraryScreen: View {
   }
 
   @ViewBuilder private var emptyState: some View {
-    if recipes.isEmpty, $recipes.loadError == nil, !$recipes.isLoading {
+    if let tutorial {
+      if recipes.isEmpty, !tutorial.hasAddedRecipe {
+        ContentUnavailableView("No recipes yet", systemImage: "book.pages")
+      }
+    } else if recipes.isEmpty, $recipes.loadError == nil, !$recipes.isLoading {
       ContentUnavailableView {
         Label("No recipes yet", systemImage: "book.pages")
       } description: {
@@ -184,6 +197,11 @@ struct LibraryScreen: View {
   // MARK: - Toolbar
 
   @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+    if tutorial != nil {
+      ToolbarItem(placement: .cancellationAction) {
+        Button(role: .close) { AppRouter.shared.closeTutorial() }
+      }
+    }
     if isSelecting, isChoosingMeal {
       ToolbarItemGroup(placement: .primaryAction) {
         Button("Cancel", systemImage: "xmark") {
@@ -208,14 +226,25 @@ struct LibraryScreen: View {
       }
     } else {
       ToolbarItem(placement: .primaryAction) {
-        Menu("Add a recipe", systemImage: "plus") {
+        let isTaught = tutorial?.lesson == .addRecipe
+        Menu {
           Button("Add from a link", systemImage: "link") {
-          AppRouter.shared.showsLinkPrompt = true
-        }
-          Button("Write a recipe", systemImage: "square.and.pencil") {
-            AppRouter.shared.destination = .addRecipe(.empty)
+            AppRouter.shared.showsLinkPrompt = true
           }
+          .disabled(tutorial != nil)
+          Button("Write a recipe", systemImage: "square.and.pencil") {
+            if let tutorial {
+              tutorial.writeRecipe()
+            } else {
+              AppRouter.shared.destination = .addRecipe(.empty)
+            }
+          }
+        } label: {
+          Label("Add a recipe", systemImage: "plus")
+            .symbolEffect(.wiggle, options: .repeat(.periodic(delay: 1.5)), isActive: isTaught)
         }
+        .tutorialProminent(isTaught)
+        .disabled(!tutorial.allows(.addRecipe))
       }
       ToolbarSpacer(.fixed, placement: .primaryAction)
       ToolbarItem(placement: .primaryAction) {
@@ -236,6 +265,7 @@ struct LibraryScreen: View {
             }
           }
         }
+        .disabled(tutorial != nil)
       }
     }
   }
@@ -309,6 +339,22 @@ struct LibraryScreen: View {
       } catch {
         errorMessage = error.localizedDescription
       }
+    }
+  }
+}
+
+/// The tutorial does without it, because it can't be disabled.
+private struct LibrarySearch: ViewModifier {
+  @Binding var text: String
+  let isOn: Bool
+
+  func body(content: Content) -> some View {
+    if isOn {
+      content.searchable(
+        text: $text, placement: .navigationBarDrawer(displayMode: .always),
+        prompt: "Recipes, ingredients, cuisines")
+    } else {
+      content
     }
   }
 }

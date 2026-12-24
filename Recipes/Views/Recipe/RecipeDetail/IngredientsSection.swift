@@ -12,6 +12,7 @@ struct IngredientsSection: View {
   /// The ingredient being used to scale the recipe.
   @State private var scaledIngredient: RecipeIngredient?
   @State private var showsPanSize = false
+  @Environment(Tutorial.self) private var tutorial: Tutorial?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -59,10 +60,12 @@ struct IngredientsSection: View {
       .padding(.vertical, 4)
       .background(Color.cardBackground, in: .rect(cornerRadius: 20))
 
-      Text("Tap an ingredient to scale the recipe to how much you have.")
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 16)
+      if tutorial == nil {
+        Text("Tap an ingredient to scale the recipe to how much you have.")
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 16)
+      }
     }
     .sheet(item: $scaledIngredient) { ingredient in
       ScaleToIngredientSheet(
@@ -76,7 +79,7 @@ struct IngredientsSection: View {
   }
 
   @ViewBuilder private var resetButton: some View {
-    if scaleFactor != 1 {
+    if scaleFactor != 1, tutorial == nil {
       Button("Reset") { withAnimation(.snappy) { scaleFactor = 1 } }
         .font(.subheadline.weight(.semibold))
         .lineLimit(1)
@@ -97,6 +100,8 @@ struct IngredientsSection: View {
       .dynamicTypeSize(...DynamicTypeSize.xxLarge)
       .frame(width: 40, height: 40)
       .glassEffect(.regular.interactive(), in: .circle)
+      .opacity(tutorial == nil ? 1 : 0.4)
+      .disabledInTutorial()
       .sensoryFeedback(.success, trigger: copies)
       .task(id: copies) {
         guard copies > 0 else { return }
@@ -112,7 +117,7 @@ struct IngredientsSection: View {
       .padding(.vertical, 11)
       .frame(maxWidth: .infinity, alignment: .leading)
       .contentShape(.rect)
-    if ScalableAmount(ingredient.text, metric: showsMetric) != nil {
+    if tutorial == nil, ScalableAmount(ingredient.text, metric: showsMetric) != nil {
       Button { scaledIngredient = ingredient } label: { text.multilineTextAlignment(.leading) }
         .buttonStyle(.plain)
         .accessibilityHint("Scales the recipe to how much you have")
@@ -156,7 +161,7 @@ private struct ServingsStepper: View {
 
   var body: some View {
     HStack(spacing: 4) {
-      button("Fewer", systemImage: "minus", by: -1).disabled(!canDecrease)
+      button("Fewer", systemImage: "minus", by: -1).disabled(!canDecrease).disabledInTutorial()
       value
         .font(.headline.monospacedDigit())
         .lineLimit(1)
@@ -166,7 +171,7 @@ private struct ServingsStepper: View {
     }
     .padding(4)
     .background(Color.cardBackground, in: .capsule)
-    .tutorialHighlight(.servings, cornerRadius: 21)
+    .tutorialTarget(.servings, cornerRadius: 21)
     .sensoryFeedback(.selection, trigger: scaleFactor)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(servings > 0 ? "Servings" : "Amounts")

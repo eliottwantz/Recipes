@@ -13,13 +13,14 @@ struct TutorialBubble: View {
         let skipIsBelow = typeSize.isAccessibilitySize
         HStack(alignment: .firstTextBaseline) {
           Text(lesson.title).font(.headline)
-          if lesson.canBeSkipped, !skipIsBelow {
+          if !skipIsBelow {
             Spacer()
             skipButton(for: tutorial)
           }
         }
         Text(lesson.message).font(.subheadline)
-        if lesson.canBeSkipped, skipIsBelow {
+        if lesson == .fillIn { fillInButton(for: tutorial) }
+        if skipIsBelow {
           skipButton(for: tutorial).padding(.top, 4)
         }
       }
@@ -40,6 +41,29 @@ struct TutorialBubble: View {
     }
   }
 
+  private func fillInButton(for tutorial: Tutorial) -> some View {
+    Button {
+      Task { await tutorial.fillIn() }
+    } label: {
+      // The words need the room at large text sizes.
+      Label {
+        Text("Fill it in for me")
+      } icon: {
+        if !typeSize.isAccessibilitySize { Image(systemName: "wand.and.sparkles") }
+      }
+        .font(.headline)
+        .foregroundStyle(Color.tutorial)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(.white, in: .capsule)
+        .contentShape(.capsule)
+    }
+    .buttonStyle(.plain)
+    .disabled(tutorial.isFillingIn)
+    .padding(.top, 8)
+  }
+
   private func skipButton(for tutorial: Tutorial) -> some View {
     Button("Skip", action: tutorial.skipLesson)
       .font(.subheadline.weight(.semibold))
@@ -51,32 +75,62 @@ struct TutorialBubble: View {
 }
 
 extension View {
-  /// Draws attention to a control during the lessons about it.
-  func tutorialHighlight(_ lessons: Tutorial.Lesson..., cornerRadius: CGFloat) -> some View {
-    modifier(TutorialHighlight(lessons: lessons, cornerRadius: cornerRadius))
+  /// Draws attention to a control during the lessons about it. It's disabled during the others.
+  /// - Parameter isTarget: False for others like it, which stay disabled.
+  func tutorialTarget(
+    _ lessons: Tutorial.Lesson..., cornerRadius: CGFloat, isTarget: Bool = true
+  ) -> some View {
+    modifier(TutorialTarget(lessons: isTarget ? lessons : [], cornerRadius: cornerRadius))
+  }
+
+  /// For toolbar buttons, which can't have an outline.
+  @ViewBuilder func tutorialProminent(_ isTaught: Bool) -> some View {
+    if isTaught {
+      buttonStyle(.glassProminent).tint(.tutorial)
+    } else {
+      self
+    }
+  }
+
+  /// For the controls that no lesson is about.
+  func disabledInTutorial() -> some View {
+    modifier(DisabledInTutorial())
   }
 }
 
-private struct TutorialHighlight: ViewModifier {
+private struct TutorialTarget: ViewModifier {
   let lessons: [Tutorial.Lesson]
   let cornerRadius: CGFloat
   @Environment(Tutorial.self) private var tutorial: Tutorial?
 
   func body(content: Content) -> some View {
-    content.overlay {
-      if let tutorial, lessons.contains(tutorial.lesson) {
-        RoundedRectangle(cornerRadius: cornerRadius + 5)
-          .strokeBorder(Color.tutorial.mix(with: .white, by: 0.25), lineWidth: 3)
-          .padding(-5)
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
-          .transition(.opacity)
+    let isTarget = tutorial.map { lessons.contains($0.lesson) }
+    content
+      .disabled(isTarget == false)
+      .overlay {
+        if isTarget == true {
+          RoundedRectangle(cornerRadius: cornerRadius + 5)
+            .strokeBorder(Color.tutorialHighlight, lineWidth: 3)
+            .padding(-5)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        }
       }
-    }
+  }
+}
+
+private struct DisabledInTutorial: ViewModifier {
+  @Environment(Tutorial.self) private var tutorial: Tutorial?
+
+  func body(content: Content) -> some View {
+    content.disabled(tutorial != nil)
   }
 }
 
 extension Color {
   /// Unlike anything else in the app, so that it's clear what belongs to the tutorial.
   static let tutorial = Color(red: 0.11, green: 0.36, blue: 0.72)
+  /// Light enough to stand out on black.
+  static let tutorialHighlight = tutorial.mix(with: .white, by: 0.25)
 }

@@ -12,6 +12,7 @@ struct TutorialScreen: View {
       case .welcome: WelcomePage(tutorial: tutorial)
       case .units: UnitsPage(tutorial: tutorial)
       case .invitation: InvitationPage(tutorial: tutorial)
+      case .library: library
       case .recipe: recipe
       case .cooking:
         RecipeCookingScreen(
@@ -27,6 +28,13 @@ struct TutorialScreen: View {
     .preferredColorScheme(tutorial.page == .cooking ? .dark : colorScheme)
   }
 
+  private var library: some View {
+    LibraryScreen()
+      .sheet(isPresented: $tutorial.showsForm, onDismiss: tutorial.formDidClose) {
+        PracticeForm(tutorial: tutorial)
+      }
+  }
+
   private var recipe: some View {
     NavigationStack {
       RecipeDetailView(recipeDetails: tutorial.recipe, scaleFactor: $tutorial.scaleFactor)
@@ -37,6 +45,35 @@ struct TutorialScreen: View {
         }
         .onChange(of: tutorial.scaleFactor) { tutorial.scaled(to: tutorial.scaleFactor) }
     }
+  }
+}
+
+/// The form for a new recipe, which only the tutorial fills in. Nothing is saved.
+private struct PracticeForm: View {
+  @Bindable var tutorial: Tutorial
+
+  var body: some View {
+    let canSave = tutorial.lesson == .saveRecipe
+    NavigationStack {
+      RecipeEditFormView(
+        recipeDetails: $tutorial.draft, isLocked: true, shownPart: tutorial.filledPart
+      )
+        .navigationTitle("Add a recipe")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(role: .close) { AppRouter.shared.closeTutorial() }
+          }
+          ToolbarItem(placement: .primaryAction) {
+            Button("Add") { tutorial.saveRecipe() }
+              .buttonStyle(.glassProminent)
+              .foregroundStyle(canSave ? Color.accentForeground : .secondary)
+              .disabled(!canSave)
+          }
+        }
+        .safeAreaBar(edge: .bottom) { TutorialBubble().padding(.bottom, 8) }
+    }
+    .interactiveDismissDisabled()
   }
 }
 
@@ -143,10 +180,10 @@ private struct InvitationPage: View {
     TutorialPage {
       FannedArtwork(names: [tutorial.recipe.recipe.name])
       PageText(
-        title: "Cook a practice recipe",
-        message: "Garlic toast, no kitchen needed. You’ll know your way around in about 2 minutes.")
+        title: "Try a practice recipe",
+        message: "Add garlic toast to your library, then cook it. No kitchen needed, just 3 minutes.")
     } buttons: {
-      PrimaryButton("Let’s cook") { tutorial.show(.recipe) }
+      PrimaryButton("Let’s cook") { tutorial.show(.library) }
       SecondaryButton("Explore on my own") { AppRouter.shared.closeTutorial() }
     }
   }
@@ -165,7 +202,7 @@ private struct FinishedPage: View {
         .accessibilityHidden(true)
       PageText(
         title: "You’re ready to cook",
-        message: "After a real recipe, you can keep a photo and a note for next time.")
+        message: "The practice recipe isn’t kept. After a real one, you can save a photo and a note for next time.")
     } buttons: {
       PrimaryButton("Continue") { tutorial.show(.addRecipe) }
     }

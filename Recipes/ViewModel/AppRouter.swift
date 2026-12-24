@@ -141,7 +141,7 @@ final class AppRouter {
   }
 
   /// Without the welcome, for whoever wants to see it again.
-  func playTutorial(startingAt page: Tutorial.Page = .recipe) {
+  func playTutorial(startingAt page: Tutorial.Page = .library) {
     guard destination == nil else {
       // Only one screen can be presented at a time.
       tutorialAfterSettings = page

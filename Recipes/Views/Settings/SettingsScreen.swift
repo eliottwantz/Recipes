@@ -147,7 +147,7 @@ struct SettingsScreen: View {
     } header: {
       Text("Help")
     } footer: {
-      Text("Cook a practice recipe to see how the app works. It isn’t added to your library.")
+      Text("Add and cook a practice recipe to see how the app works. It isn’t kept in your library.")
     }
   }
 

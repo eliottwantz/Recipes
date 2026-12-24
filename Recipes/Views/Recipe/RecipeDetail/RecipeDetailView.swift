@@ -64,7 +64,8 @@ struct RecipeDetailView: View {
 
   @ViewBuilder private var content: some View {
     VStack(alignment: .leading, spacing: 26) {
-      if let summary = recipe.summary {
+      // The practice recipe's would push the servings under the bubble at large text sizes.
+      if let summary = recipe.summary, tutorial == nil {
         Text(summary)
           .foregroundStyle(.secondary)
       }
@@ -79,6 +80,7 @@ struct RecipeDetailView: View {
         }
         .pickerStyle(.segmented)
         .controlSize(.large)
+        .disabledInTutorial()
       }
 
       switch part {
@@ -144,7 +146,7 @@ struct RecipeDetailView: View {
     }
     .buttonStyle(.glassProminent)
     .controlSize(.large)
-    .tutorialHighlight(.startCooking, cornerRadius: 28)
+    .tutorialTarget(.startCooking, cornerRadius: 28)
     .padding(.horizontal, 16)
     .padding(.bottom, 4)
   }

@@ -9,41 +9,34 @@ import PhotosUI
 import SwiftUI
 
 struct RecipeEditFormView: View {
+  enum Part {
+    case ingredients, instructions
+  }
+
   @Binding var recipeDetails: RecipeDetails
+  /// Only lets it be read and scrolled, for the tutorial.
+  var isLocked = false
+  /// Scrolls to the end of this part as it grows, while the tutorial fills it in.
+  var shownPart: Part?
 
   @State private var selectedPhotoItems: [PhotosPickerItem] = []
   @FocusState private var keyboardFocused: Bool
 
   var body: some View {
+    ScrollViewReader { proxy in
+      form
+        .onChange(of: recipeDetails.ingredients.count + recipeDetails.instructions.count) {
+          guard let shownPart else { return }
+          withAnimation { proxy.scrollTo(shownPart, anchor: .bottom) }
+        }
+    }
+  }
+
+  private var form: some View {
     Form {
-      Section {
-        TextField("Name", text: $recipeDetails.recipe.name, axis: .vertical)
-          .font(.headline)
-          .focused($keyboardFocused)
-        TextField("Description", text: Binding($recipeDetails.recipe.summary), axis: .vertical)
-          .focused($keyboardFocused)
-      }
-
-      detailsSection
-      ingredientsSection
-      instructionsSection
-
-      Section("Notes") {
-        TextField("Add a note", text: Binding($recipeDetails.recipe.notes), axis: .vertical)
-          .focused($keyboardFocused)
-      }
-
-      photosSection
-      nutritionSection
-
-      Section("Source") {
-        textRow("Author", text: $recipeDetails.recipe.author)
-        textRow("Website", text: $recipeDetails.recipe.website)
-          .keyboardType(.URL)
-          .textContentType(.URL)
-          .textInputAutocapitalization(.never)
-          .autocorrectionDisabled()
-      }
+      // Not the form itself, which wouldn't scroll either.
+      Group { sections }
+        .disabled(isLocked)
     }
     .environment(\.editMode, .constant(.active))
     .scrollDismissesKeyboard(.immediately)
@@ -55,6 +48,37 @@ struct RecipeEditFormView: View {
         }
         .labelStyle(.iconOnly)
       }
+    }
+  }
+
+  @ViewBuilder private var sections: some View {
+    Section {
+      TextField("Name", text: $recipeDetails.recipe.name, axis: .vertical)
+        .font(.headline)
+        .focused($keyboardFocused)
+      TextField("Description", text: Binding($recipeDetails.recipe.summary), axis: .vertical)
+        .focused($keyboardFocused)
+    }
+
+    detailsSection
+    ingredientsSection
+    instructionsSection
+
+    Section("Notes") {
+      TextField("Add a note", text: Binding($recipeDetails.recipe.notes), axis: .vertical)
+        .focused($keyboardFocused)
+    }
+
+    photosSection
+    nutritionSection
+
+    Section("Source") {
+      textRow("Author", text: $recipeDetails.recipe.author)
+      textRow("Website", text: $recipeDetails.recipe.website)
+        .keyboardType(.URL)
+        .textContentType(.URL)
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
     }
   }
 
@@ -97,6 +121,7 @@ struct RecipeEditFormView: View {
         recipeDetails.ingredients.append(
           RecipeIngredient(id: UUID(), recipeId: recipeDetails.id))
       }
+      .id(Part.ingredients)
     }
   }
 
@@ -122,6 +147,7 @@ struct RecipeEditFormView: View {
       Button("Add Instruction") {
         addInstruction(section: recipeDetails.instructions.last?.section)
       }
+      .id(Part.instructions)
       Button("Add Section") {
         addInstruction(section: String(localized: "New section"))
       }

@@ -4,8 +4,22 @@ import Testing
 @testable import Recipes
 
 @MainActor struct TutorialTests {
-  @Test func followsTheWholeLesson() {
-    let tutorial = Tutorial(startingAt: .recipe)
+  @Test func followsTheWholeLesson() async {
+    let tutorial = Tutorial(startingAt: .library)
+    tutorial.writeRecipe()
+    #expect(tutorial.showsForm)
+    await tutorial.fillIn(pace: .zero)
+    // The user sees the whole recipe before adding it.
+    #expect(tutorial.draft == tutorial.recipe)
+    #expect(tutorial.lesson == .saveRecipe)
+    #expect(!tutorial.hasAddedRecipe)
+    tutorial.saveRecipe()
+    #expect(!tutorial.showsForm)
+    tutorial.formDidClose()
+    #expect(tutorial.hasAddedRecipe)
+    #expect(tutorial.lesson == .openRecipe)
+    tutorial.openRecipe()
+    #expect(tutorial.page == .recipe)
     tutorial.scaled(to: 1.5)
     #expect(tutorial.lesson == .servings)
     tutorial.scaled(to: 2)
@@ -27,7 +41,7 @@ import Testing
 
   /// Nothing the user refuses or skips may leave them stuck.
   @Test func goesOnWithoutPermissions() {
-    let tutorial = Tutorial(startingAt: .recipe)
+    let tutorial = Tutorial(startingAt: .library)
     tutorial.startCooking()
     tutorial.timerFailed()
     #expect(tutorial.lesson == .timerRefused)
@@ -39,17 +53,36 @@ import Testing
     #expect(tutorial.lesson == .lastStep)
   }
 
-  @Test func skipsLessons() {
-    let tutorial = Tutorial(startingAt: .recipe)
-    tutorial.startCooking()
+  /// Everything else is disabled, so skipping alone has to lead to the end.
+  @Test func skipsEveryLesson() {
+    let tutorial = Tutorial(startingAt: .library)
+    var lessons: [Tutorial.Lesson] = []
+    while tutorial.page != .finished, lessons.count < 20 {
+      lessons.append(tutorial.lesson)
+      let (step, scale) = (tutorial.currentStep, tutorial.scaleFactor)
+      tutorial.skipLesson()
+      // What the screens report.
+      if tutorial.scaleFactor != scale { tutorial.scaled(to: tutorial.scaleFactor) }
+      if tutorial.currentStep != step {
+        tutorial.stepChanged(to: tutorial.currentStep, isTimerRunning: false)
+      }
+    }
+    #expect(
+      lessons == [
+        .addRecipe, .openRecipe, .servings, .startCooking, .timer, .nextStep, .handsFree, .nextStep,
+        .lastStep,
+      ])
+  }
+
+  @Test func skipsWhileFillingIn() async {
+    let tutorial = Tutorial(startingAt: .library)
+    tutorial.writeRecipe()
+    let filling = Task { await tutorial.fillIn(pace: .milliseconds(5)) }
+    await Task.yield()
     tutorial.skipLesson()
-    #expect(tutorial.lesson == .nextStep)
-    tutorial.stepChanged(to: 1, isTimerRunning: false)
-    tutorial.skipLesson()
-    #expect(tutorial.lesson == .nextStep)
-    // Going back and forth doesn't start over.
-    tutorial.stepChanged(to: 0, isTimerRunning: false)
-    #expect(tutorial.lesson == .nextStep)
+    tutorial.formDidClose()
+    await filling.value
+    #expect(tutorial.lesson == .openRecipe)
   }
 
   /// The lessons rely on what the app finds in the practice recipe, in both languages.

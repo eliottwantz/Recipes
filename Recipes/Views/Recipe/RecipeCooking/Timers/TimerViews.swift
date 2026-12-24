@@ -40,9 +40,20 @@ struct TimerActions: View {
   let onGoToStep: ((Int) -> Void)?
 
   private let timerManager = TimerManager.shared
+  /// Its lesson is about stopping the timer.
+  @Environment(Tutorial.self) private var tutorial: Tutorial?
 
   var body: some View {
     let hasEnded = timer.hasEnded(at: .now)
+    if tutorial == nil { changes(hasEnded: hasEnded) }
+    Button(
+      hasEnded ? "Stop the alarm" : "Stop the timer", systemImage: "xmark", role: .destructive
+    ) {
+      timerManager.cancel(timer.id)
+    }
+  }
+
+  @ViewBuilder private func changes(hasEnded: Bool) -> some View {
     if !timer.isPaused {
       Button("+1 min", systemImage: "plus.circle") {
         perform { try await timerManager.add(seconds: 60, to: timer) }
@@ -71,11 +82,6 @@ struct TimerActions: View {
           AppRouter.shared.navigateToRecipe(timer.recipeId, cookingStep: step)
         }
       }
-    }
-    Button(
-      hasEnded ? "Stop the alarm" : "Stop the timer", systemImage: "xmark", role: .destructive
-    ) {
-      timerManager.cancel(timer.id)
     }
   }
 
@@ -106,6 +112,7 @@ struct TimerPills: View {
             TimerPill(timer: timer, showsRecipe: timer.recipeId != recipeId)
           }
           .buttonStyle(.plain)
+          .tutorialTarget(.timerRings, cornerRadius: 17)
         }
       }
       .padding(.horizontal, 20)
