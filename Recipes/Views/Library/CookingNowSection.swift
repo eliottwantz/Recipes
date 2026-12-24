@@ -52,6 +52,8 @@ private struct CookingNowCard: View {
             Text("Step \(step + 1)")
               .font(.subheadline)
               .foregroundStyle(.secondary)
+              .lineLimit(1)
+              .minimumScaleFactor(0.7)
           }
         }
         Spacer(minLength: 8)
@@ -67,6 +69,8 @@ private struct CookingNowCard: View {
             }
           }
           .font(.title2.weight(.semibold).monospacedDigit())
+          .lineLimit(1)
+          .fixedSize()
         }
         Image(systemName: "play.fill")
           .font(.subheadline.weight(.bold))

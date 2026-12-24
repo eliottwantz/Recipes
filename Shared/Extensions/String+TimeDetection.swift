@@ -91,7 +91,7 @@ private enum TimePattern {
       + #"|\#(anyOf(teens))|\#(anyOf(ones)))(?!\p{L}))"#
     func rest(_ end: String? = nil) -> String {
       let last = end.map { "(?<\($0)>\(number))" } ?? number
-      return #"(?:\s*(?:[-–—]|\b(?:to|or|à|ou)\b)\s*\#(last))?[\s-]*"#
+      return #"(?:\s*(?:[-–—]|\b(?:to|or|à|ou)\b)\s*\#(last))?[\s-]*(?:(?:more|additional|extra|autres)\s+)?"#
     }
     let and = #"\s*(?:,|\band\b|\bet\b)?\s*"#
     let hourUnit = #"(?:hours?|heures?|hrs?|h)(?!\p{L})"#

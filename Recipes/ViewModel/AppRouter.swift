@@ -41,6 +41,7 @@ final class AppRouter {
   @CasePathable
   enum Destination: Equatable {
     case cooking(CookingSession)
+    case mealCooking
     case editRecipe(RecipeDetails)
     case addRecipe(RecipeDetails)
     /// A journal entry, new or saved.
@@ -82,9 +83,15 @@ final class AppRouter {
       return
     }
 
-    destination = nil
     tutorial = nil
     tab = .library
+    // Its steps are in the meal's.
+    if cookingStep != nil, let plan = MealPlanner.shared.plan, plan.isCooking,
+      plan.recipeIds.contains(recipeId)
+    {
+      return openMealCooking()
+    }
+    destination = nil
     path = [.recipe(recipeId)]
 
     if let step = cookingStep {
@@ -93,10 +100,22 @@ final class AppRouter {
   }
 
   func openMeal() {
-    guard MealPlanner.shared.plan != nil else { return }
-    destination = nil
+    guard let plan = MealPlanner.shared.plan else { return }
+    tutorial = nil
     tab = .library
+    if plan.isCooking { return openMealCooking() }
+    destination = nil
     path = [.meal]
+  }
+
+  func openMealCooking() {
+    destination = .mealCooking
+  }
+
+  func endMeal() {
+    MealPlanner.shared.end()
+    destination = nil
+    path.removeAll { $0 == .meal }
   }
 
   func openCookingScreen(for recipeId: Recipe.ID, step: Int = 0, scaleFactor: Double = 1) {

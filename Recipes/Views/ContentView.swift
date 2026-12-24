@@ -39,6 +39,7 @@ struct ContentView: View {
     ) { $session in
       CookingContainer(session: $session)
     }
+    .fullScreenCover(isPresented: $appRouter.destination.mealCooking) { MealCookingScreen() }
     .fullScreenCover(item: $appRouter.tutorial, onDismiss: { appRouter.tutorialDidClose() }) {
       TutorialScreen(tutorial: $0, colorScheme: colorScheme)
     }

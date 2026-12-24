@@ -17,12 +17,12 @@
     "%lld" : {
       "shouldTranslate" : false
     },
-    "%lld min" : {
+    "%lld min break" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld min"
+            "value" : "%lld min de pause"
           }
         }
       }
@@ -259,6 +259,46 @@
         }
       }
     },
+    "%lld steps done" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld step done"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld steps done"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld étape terminée"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld étapes terminées"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "+%lld" : {
       "localizations" : {
         "fr" : {
@@ -399,6 +439,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une note"
+          }
+        }
+      }
+    },
+    "Add a photo or a note" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez une photo ou une note"
           }
         }
       }
@@ -576,6 +626,16 @@
         }
       }
     },
+    "All steps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les étapes"
+          }
+        }
+      }
+    },
     "Allow alarms for this app in the Settings app to use timers." : {
       "localizations" : {
         "fr" : {
@@ -642,6 +702,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quantités"
+          }
+        }
+      }
+    },
+    "As soon as possible" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dès que possible"
           }
         }
       }
@@ -786,6 +856,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifications"
+          }
+        }
+      }
+    },
+    "Changes when it’s ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change l’heure à laquelle tout est prêt"
           }
         }
       }
@@ -938,6 +1018,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continuer"
+          }
+        }
+      }
+    },
+    "Continue cooking" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer à cuisiner"
           }
         }
       }
@@ -1371,6 +1461,16 @@
         }
       }
     },
+    "Earlier" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tôt"
+          }
+        }
+      }
+    },
     "Edit" : {
       "localizations" : {
         "fr" : {
@@ -1419,6 +1519,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminer ce repas ?"
+          }
+        }
+      }
+    },
+    "Everything is ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout est prêt"
+          }
+        }
+      }
+    },
+    "Everything ready at" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout est prêt à"
+          }
+        }
+      }
+    },
+    "Everything will be ready at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout sera prêt à %@."
           }
         }
       }
@@ -1577,6 +1707,26 @@
         }
       }
     },
+    "Finish" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminer"
+          }
+        }
+      }
+    },
+    "Finish this step first, it’s next" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finissez d’abord cette étape"
+          }
+        }
+      }
+    },
     "Forget Original" : {
       "localizations" : {
         "fr" : {
@@ -1663,6 +1813,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Donnez votre clé à Muse"
+          }
+        }
+      }
+    },
+    "Go on without a timer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer sans minuteur"
           }
         }
       }
@@ -1883,6 +2043,16 @@
       "isCommentAutoGenerated" : true,
       "shouldTranslate" : false
     },
+    "It cooks by itself" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ça cuit tout seul"
+          }
+        }
+      }
+    },
     "It fills your pan to the same height, so the baking time stays about the same. Start checking a little early." : {
       "localizations" : {
         "fr" : {
@@ -1919,6 +2089,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Son minuteur sonne même si l’iPhone est verrouillé."
+          }
+        }
+      }
+    },
+    "It’s done already" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est déjà prêt"
           }
         }
       }
@@ -1979,6 +2159,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La dernière fois"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        }
+      }
+    },
+    "Later than the %@ you chose." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard que l’heure choisie (%@)."
           }
         }
       }
@@ -2059,16 +2259,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Donne : %@"
-          }
-        }
-      }
-    },
-    "Meal" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Repas"
           }
         }
       }
@@ -2280,6 +2470,36 @@
         }
       }
     },
+    "Next: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puis : %@"
+          }
+        }
+      }
+    },
+    "Next: a %lld min break" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puis %lld min de pause"
+          }
+        }
+      }
+    },
+    "Next: everything is ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puis tout est prêt"
+          }
+        }
+      }
+    },
     "No matching recipes" : {
       "localizations" : {
         "fr" : {
@@ -2412,6 +2632,26 @@
         }
       }
     },
+    "Nothing to do for" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à faire pendant"
+          }
+        }
+      }
+    },
+    "Nothing to do for %lld min." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à faire pendant %lld min."
+          }
+        }
+      }
+    },
     "Notifications Allowed" : {
       "localizations" : {
         "fr" : {
@@ -2438,6 +2678,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les notifications sont désactivées pour Recettes. Activez-les dans les Réglages pour continuer."
+          }
+        }
+      }
+    },
+    "Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours"
+          }
+        }
+      }
+    },
+    "Now ready around %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt vers %@ maintenant"
           }
         }
       }
@@ -2926,12 +3186,22 @@
         }
       }
     },
-    "Remind me of each step" : {
+    "Remind me at %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Me rappeler chaque étape"
+            "value" : "Me le rappeler à %@"
+          }
+        }
+      }
+    },
+    "Reminder at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rappel à %@"
           }
         }
       }
@@ -3052,6 +3322,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En cours"
+          }
+        }
+      }
+    },
+    "Running timers go on, and your recipes stay." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les minuteurs en cours continuent, et vos recettes sont conservées."
           }
         }
       }
@@ -3227,6 +3507,46 @@
         }
       }
     },
+    "See all %lld steps" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "See the step"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "See all %lld steps"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Voir l’étape"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Voir les %lld étapes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "See what you changed at any time, and go back if you prefer the original." : {
       "localizations" : {
         "fr" : {
@@ -3391,6 +3711,16 @@
         }
       }
     },
+    "Shows the whole step" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche toute l’étape"
+          }
+        }
+      }
+    },
     "Shows what you can do with the timer" : {
       "localizations" : {
         "fr" : {
@@ -3513,6 +3843,16 @@
         }
       }
     },
+    "Start %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer %@"
+          }
+        }
+      }
+    },
     "Start %@ timer" : {
       "localizations" : {
         "fr" : {
@@ -3545,12 +3885,22 @@
         }
       }
     },
-    "Start Now" : {
+    "Start it now" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Commencer maintenant"
+          }
+        }
+      }
+    },
+    "Start now instead" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer tout de suite"
           }
         }
       }
@@ -3563,6 +3913,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Commencer la minuterie"
+          }
+        }
+      }
+    },
+    "Starts at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commence à %@"
+          }
+        }
+      }
+    },
+    "Stay with this one" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restez à côté"
           }
         }
       }
@@ -3989,16 +4359,6 @@
         }
       }
     },
-    "The timeline and its reminders are removed. Your recipes stay." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le déroulé et ses rappels sont supprimés. Vos recettes restent."
-          }
-        }
-      }
-    },
     "The timer could not be changed" : {
       "localizations" : {
         "fr" : {
@@ -4015,6 +4375,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le minuteur n’a pas pu démarrer"
+          }
+        }
+      }
+    },
+    "Then everything is ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite, tout est prêt"
+          }
+        }
+      }
+    },
+    "Then: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite : %@"
           }
         }
       }
@@ -4149,12 +4529,12 @@
         }
       }
     },
-    "Timeline" : {
+    "Time to start cooking" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déroulé"
+            "value" : "C’est l’heure de cuisiner"
           }
         }
       }
@@ -4497,12 +4877,12 @@
         }
       }
     },
-    "You would have had to start at %@. Choose a later time, or start now." : {
+    "You cook" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il aurait fallu commencer à %@. Choisissez une heure plus tardive, ou commencez maintenant."
+            "value" : "Vous cuisinez"
           }
         }
       }
@@ -4523,6 +4903,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre iPhone vous écoute. Pas besoin de le toucher."
+          }
+        }
+      }
+    },
+    "Your meal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre repas"
           }
         }
       }

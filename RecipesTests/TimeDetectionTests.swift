@@ -5,6 +5,8 @@ import Testing
 struct TimeDetectionTests {
   @Test(arguments: [
     ("Cook for 5 minutes", [300]),
+    ("Cook for 5 more minutes", [300]),
+    ("Cuire 5 à 7 autres minutes", [300]),
     ("Cook for 5-7 minutes", [300]),
     ("Cook for 5–7 minutes", [300]),
     ("Bake 1 hour and 30 minutes", [5400]),

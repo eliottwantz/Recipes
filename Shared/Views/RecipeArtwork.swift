@@ -9,7 +9,7 @@ struct RecipeArtwork: View {
     if let photo, !photo.isEmpty {
       DataImage(photo)
     } else {
-      let colors = Self.palettes[RecipeEmoji.paletteIndex(for: recipe.name, count: Self.palettes.count)]
+      let colors = Self.palettes[Self.hue(of: recipe).rawValue]
       GeometryReader { geometry in
         let side = min(geometry.size.width, geometry.size.height)
         RadialGradient(
@@ -24,6 +24,15 @@ struct RecipeArtwork: View {
       }
       .accessibilityHidden(true)
     }
+  }
+
+  /// In the order of the palettes.
+  nonisolated enum Hue: Int, CaseIterable {
+    case sand, red, green, yellow, orange, purple, blue, pink
+  }
+
+  nonisolated static func hue(of recipe: Recipe) -> Hue {
+    Hue(rawValue: RecipeEmoji.paletteIndex(for: recipe.name, count: Hue.allCases.count)) ?? .sand
   }
 
   /// Light to dark, warm enough to look like food.

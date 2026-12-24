@@ -1,15 +1,17 @@
 import SQLiteData
 import SwiftUI
 
-/// One timeline for all the dishes of a meal, with when to start each step.
+/// A meal before it's cooked: when it's ready, and when each dish needs the cook.
 struct MealPlanScreen: View {
   private let planner = MealPlanner.shared
 
   var body: some View {
     if let plan = planner.plan {
-      MealTimeline(plan: plan)
+      MealLoader(ids: plan.recipeIds) { MealPlanView(plan: plan, meal: $0) }
         // Loads the recipes again when another meal replaces it.
         .id(plan.recipeIds)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.hidden, for: .tabBar)
     } else {
       ContentUnavailableView(
         "No meal planned", systemImage: "fork.knife",
@@ -18,86 +20,49 @@ struct MealPlanScreen: View {
   }
 }
 
-private struct MealTimeline: View {
+private struct MealPlanView: View {
   let plan: MealPlan
-  @Fetch private var recipes: [RecipeDetails]
-  @AppStorage(TemperatureScale.fahrenheitFirstKey) private var fahrenheitFirst =
-    TemperatureScale.isFahrenheitFirstByDefault
-  @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
-  @State private var confirmsEnding = false
+  let meal: Meal
+
+  @State private var showsSteps = false
+  @State private var showsTime = false
   @State private var showsNotificationsDenied = false
-  @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   private let planner = MealPlanner.shared
-
-  init(plan: MealPlan) {
-    self.plan = plan
-    _recipes = Fetch(wrappedValue: [], MealRecipes(ids: plan.recipeIds))
-  }
-
-  private var tasks: [MealTask] { MealPlan.timeline(of: recipes, readyAt: plan.readyAt) }
+  /// Long enough to do something else first.
+  private static let earliness: TimeInterval = 5 * 60
 
   var body: some View {
-    let tasks = tasks
-    // Follows the clock, for what's next and what's late.
+    // Follows the clock, for when it can be ready.
     TimelineView(.everyMinute) { context in
-      List {
-        Section {
-          DatePicker("Ready at", selection: readyAt, displayedComponents: [.date, .hourAndMinute])
-          Toggle("Remind me of each step", isOn: hasReminders)
-        } footer: {
-          if let warning = lateWarning(tasks, at: context.date) { warning }
-        }
-        if let minutes = minutesNeeded(tasks), isLate(tasks, at: context.date) {
-          Section {
-            Button("Start Now", systemImage: "play.fill") {
-              withAnimation {
-                planner.update { $0.readyAt = MealPlan.readyDate(adding: minutes) }
-              }
-            }
+      let forecast = plan.forecast(
+        meal.dishes, timers: TimerManager.shared.timers, at: context.date)
+      let start = forecast.tasks.first?.start ?? context.date
+      ScrollView {
+        VStack(alignment: .leading, spacing: 20) {
+          artwork
+          time(forecast, at: context.date)
+          MealChart(meal: meal, tasks: forecast.tasks, end: forecast.readyAt) {
+            showsSteps = true
           }
         }
-        Section {
-          ForEach(tasks) { task in
-            MealTaskRow(
-              task: task, text: text(of: task), isDone: plan.done.contains(task.id),
-              isDue: task.start <= context.date
-            ) {
-              withAnimation(.snappy) {
-                planner.update { $0.done.formSymmetricDifference([task.id]) }
-              }
-            }
-          }
-        } header: {
-          Text("Timeline")
-        } footer: {
-          Text("Steps that don't say how long they take are estimates.")
-        }
-        Section {
-          Button("End Meal", role: .destructive) { confirmsEnding = true }
-            .confirmationDialog(
-              "End this meal?", isPresented: $confirmsEnding, titleVisibility: .visible
-            ) {
-              Button("End Meal", role: .destructive) {
-                dismiss()
-                planner.end()
-              }
-            } message: {
-              Text("The timeline and its reminders are removed. Your recipes stay.")
-            }
-        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+      }
+      .safeAreaBar(edge: .bottom) {
+        buttons(start: start, readyAt: forecast.readyAt, now: context.date)
+      }
+      .onChange(of: reminder(at: start, readyAt: forecast.readyAt), initial: true) { _, reminder in
+        // Cooking has its own.
+        if !plan.isCooking { planner.remind(of: reminder) }
       }
     }
-    .navigationTitle("Meal")
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
-    .sensoryFeedback(.selection, trigger: plan.done)
-    .onChange(
-      of: Reminders(isOn: plan.hasReminders, done: plan.done, tasks: tasks), initial: true
-    ) {
-      // The recipes are still loading.
-      guard !tasks.isEmpty else { return }
-      planner.scheduleReminders(for: tasks)
+    .background(Color.screenBackground)
+    .sheet(isPresented: $showsSteps) { MealStepsSheet(meal: meal) }
+    .sheet(isPresented: $showsTime) {
+      MealTimeSheet(meal: meal)
+        .presentationDetents([.medium, .large])
     }
     .alert("Notifications are off", isPresented: $showsNotificationsDenied) {
     } message: {
@@ -105,129 +70,228 @@ private struct MealTimeline: View {
     }
   }
 
-  private struct Reminders: Equatable {
-    let isOn: Bool
-    let done: Set<MealPlan.TaskID>
-    let tasks: [MealTask]
-  }
-
-  private var readyAt: Binding<Date> {
-    Binding { plan.readyAt } set: { date in withAnimation { planner.update { $0.readyAt = date } } }
-  }
-
-  private var hasReminders: Binding<Bool> {
-    Binding {
-      plan.hasReminders
-    } set: { isOn in
-      planner.update { $0.hasReminders = isOn }
-      guard isOn else { return }
-      Task {
-        if await !planner.requestReminders() {
-          planner.update { $0.hasReminders = false }
-          showsNotificationsDenied = true
-        }
+  private var artwork: some View {
+    HStack(spacing: 8) {
+      ForEach(meal.recipes) { details in
+        RecipeArtwork(photo: details.photos.first?.photoData, recipe: details.recipe)
+          .frame(height: 116)
+          .clipShape(.rect(cornerRadius: 24))
       }
     }
   }
 
-  private func text(of task: MealTask) -> String {
-    guard let step = task.step else { return String(localized: "Get the ingredients ready") }
-    let recipe = recipes.first { $0.id == task.id.recipeId }
-    let texts = recipe?.stepTexts(metric: showsMetric) ?? []
-    return (texts.indices.contains(step) ? texts[step] : task.text)
-      .shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric)
+  // MARK: - Time
+
+  private func time(_ forecast: MealForecast, at now: Date) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text("Everything ready at")
+        .font(.headline)
+        .foregroundStyle(.secondary)
+      HStack(spacing: 10) {
+        Button {
+          showsTime = true
+        } label: {
+          VStack(alignment: .leading, spacing: 0) {
+            Text(forecast.readyAt, format: .dateTime.hour().minute())
+              .font(.system(size: 52, weight: .bold).monospacedDigit())
+              .lineLimit(1)
+              .minimumScaleFactor(0.6)
+              .contentTransition(.numericText())
+            if !Calendar.current.isDate(forecast.readyAt, inSameDayAs: now) {
+              Text(forecast.readyAt, format: .dateTime.weekday(.wide).day().month())
+                .font(.headline)
+            }
+          }
+          .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Changes when it’s ready")
+        Spacer(minLength: 0)
+        if !plan.isCooking {
+          step("Earlier", systemImage: "minus", by: -1, forecast: forecast, now: now)
+          step("Later", systemImage: "plus", by: 1, forecast: forecast, now: now)
+        }
+      }
+    }
+    .sensoryFeedback(.selection, trigger: plan.readyAt)
   }
 
-  // MARK: - Being late
-
-  /// Only before starting, since there's no point in starting over halfway.
-  private func isLate(_ tasks: [MealTask], at date: Date) -> Bool {
-    guard plan.done.isEmpty, let first = tasks.first else { return false }
-    return first.start.timeIntervalSince(date) < -60
+  /// To the next five minutes. As early as it can be ready, it's flexible again.
+  private func step(
+    _ title: LocalizedStringKey, systemImage: String, by direction: Double, forecast: MealForecast,
+    now: Date
+  ) -> some View {
+    let shown = forecast.readyAt.timeIntervalSinceReferenceDate / 300
+    let next = direction > 0 ? (shown + 0.01).rounded(.up) : (shown - 0.01).rounded(.down)
+    let date = Date(timeIntervalSinceReferenceDate: next * 300)
+    let isEarliest = plan.isFlexible || (forecast.tasks.first?.start ?? now) <= now
+    return Button(title, systemImage: systemImage) {
+      withAnimation(.snappy) { planner.update { $0.setReady(at: date, meal.dishes) } }
+    }
+    .labelStyle(.iconOnly)
+    .font(.title3.weight(.bold))
+    .frame(width: 46, height: 46)
+    .background(Color.cardBackground, in: .circle)
+    .buttonStyle(.plain)
+    .buttonRepeatBehavior(.enabled)
+    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    .disabled(direction < 0 && isEarliest)
   }
 
-  private func minutesNeeded(_ tasks: [MealTask]) -> Int? {
-    tasks.first.map { Int((plan.readyAt.timeIntervalSince($0.start) / 60).rounded(.up)) }
+  // MARK: - Starting
+
+  private func buttons(start: Date, readyAt: Date, now: Date) -> some View {
+    let isEarly = start.timeIntervalSince(now) > Self.earliness
+    return VStack(spacing: 4) {
+      if plan.isCooking {
+        primary("Continue cooking", systemImage: "play.fill") { AppRouter.shared.openMealCooking() }
+      } else if isEarly {
+        if plan.hasReminder {
+          primary("Reminder at \(start.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark") {
+            planner.update { $0.hasReminder = false }
+          }
+        } else {
+          primary("Remind me at \(start.formatted(date: .omitted, time: .shortened))", systemImage: "bell.fill", action: setReminder)
+        }
+        Button("Start now instead") { cook(isEarly: true) }
+          .font(.body.weight(.medium))
+          .padding(12)
+          .buttonStyle(.plain)
+          .foregroundStyle(.secondary)
+      } else {
+        primary("Start cooking", systemImage: "play.fill") { cook(isEarly: false) }
+      }
+    }
+    .padding(.horizontal, 16)
+    .padding(.bottom, 4)
   }
 
-  private func lateWarning(_ tasks: [MealTask], at date: Date) -> Text? {
-    guard isLate(tasks, at: date), let first = tasks.first else { return nil }
-    return Text("You would have had to start at \(first.start.formatted(date: .omitted, time: .shortened)). Choose a later time, or start now.")
+  private func primary(
+    _ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      Label(title, systemImage: systemImage)
+        .font(.headline)
+        .foregroundStyle(Color.accentForeground)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+    .buttonStyle(.glassProminent)
+    .controlSize(.large)
+  }
+
+  private func cook(isEarly: Bool) {
+    planner.remind(of: nil)
+    planner.update { $0.start(meal.dishes, isEarly: isEarly) }
+    AppRouter.shared.openMealCooking()
+  }
+
+  private func setReminder() {
+    Task {
+      if await planner.requestReminders() {
+        withAnimation { planner.update { $0.hasReminder = true } }
+      } else {
+        showsNotificationsDenied = true
+      }
+    }
+  }
+
+  private func reminder(at start: Date, readyAt: Date) -> MealPlanner.Reminder? {
+    guard plan.hasReminder else { return nil }
+    let time = readyAt.formatted(date: .omitted, time: .shortened)
+    return .init(
+      date: start, title: String(localized: "Time to start cooking"),
+      body: String(localized: "Everything will be ready at \(time)."))
   }
 }
 
-private struct MealTaskRow: View {
-  let task: MealTask
-  let text: String
-  let isDone: Bool
-  let isDue: Bool
-  let onToggle: () -> Void
-
-  @Environment(\.dynamicTypeSize) private var typeSize
+/// A line for each dish, with when it needs the cook and when it cooks by itself.
+private struct MealChart: View {
+  let meal: Meal
+  let tasks: [MealTask]
+  let end: Date
+  let onShowSteps: () -> Void
 
   var body: some View {
-    let layout =
-      typeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-      : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
-    layout {
-      Text(task.start, format: .dateTime.hour().minute())
-        .font(.headline.monospacedDigit())
-        .foregroundStyle(isDue && !isDone ? Color.accentColor : .primary)
-        .lineLimit(1)
-        .frame(minWidth: 58, alignment: .leading)
-      Button {
-        AppRouter.shared.openCookingScreen(for: task.id.recipeId, step: task.step ?? 0)
-      } label: {
-        VStack(alignment: .leading, spacing: 4) {
-          Text(task.recipeName)
+    let start = tasks.first?.start ?? end
+    VStack(alignment: .leading, spacing: 16) {
+      ForEach(meal.recipes) { details in
+        let color = meal.color(of: details.id)
+        let own = tasks.filter { $0.id.recipeId == details.id }
+        VStack(alignment: .leading, spacing: 6) {
+          Text(details.recipe.name)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
-          StepText(text: text)
-            .strikethrough(isDone)
-          Text("\(task.minutes) min")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(color)
+            .lineLimit(1)
+          lane(own, color: color, from: start)
         }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(
+          own.first.map { Text("Starts at \($0.start.formatted(date: .omitted, time: .shortened))") }
+            ?? Text(verbatim: ""))
+      }
+      HStack {
+        Text(start, format: .dateTime.hour().minute())
+        Spacer()
+        Text(end, format: .dateTime.hour().minute())
+      }
+      .font(.footnote.weight(.medium).monospacedDigit())
+      .foregroundStyle(.secondary)
+      .accessibilityHidden(true)
+      Divider()
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 16) { legend }
+        VStack(alignment: .leading, spacing: 6) { legend }
+      }
+      .font(.footnote)
+      .foregroundStyle(.secondary)
+      .accessibilityHidden(true)
+      Button(action: onShowSteps) {
+        HStack {
+          Text("See all \(tasks.count) steps").lineLimit(1)
+          Spacer()
+          Image(systemName: "chevron.right").font(.footnote.weight(.bold))
+        }
+        .font(.subheadline.weight(.semibold))
         .contentShape(.rect)
       }
       .buttonStyle(.plain)
-      .accessibilityHint("Opens the step in cooking mode")
-      Button(action: onToggle) {
-        Label("Done", systemImage: isDone ? "checkmark.circle.fill" : "circle")
-          .labelStyle(AdaptiveDoneStyle(showsTitle: typeSize.isAccessibilitySize))
-          .foregroundStyle(isDone ? Color.accentColor : .secondary)
-          .frame(minWidth: 36, minHeight: 36)
-          .contentShape(.rect)
+      .foregroundStyle(.tint)
+    }
+    .padding(18)
+    .background(Color.cardBackground, in: .rect(cornerRadius: 24))
+  }
+
+  @ViewBuilder private var legend: some View {
+    legend("You cook", opacity: 1)
+    legend("It cooks by itself", opacity: Self.waitOpacity)
+  }
+
+  private func legend(_ title: LocalizedStringKey, opacity: Double) -> some View {
+    HStack(spacing: 6) {
+      RoundedRectangle(cornerRadius: 4).fill(.secondary.opacity(opacity)).frame(width: 16, height: 12)
+      Text(title).lineLimit(1)
+    }
+  }
+
+  private static let waitOpacity = 0.3
+
+  private func lane(_ tasks: [MealTask], color: Color, from start: Date) -> some View {
+    GeometryReader { geometry in
+      let scale = geometry.size.width / max(1, end.timeIntervalSince(start))
+      ForEach(tasks) { task in
+        let x = task.start.timeIntervalSince(start) * scale
+        let width = Double(task.minutes * 60) * scale
+        let busy = Double(task.handsOn * 60) * scale
+        ZStack(alignment: .leading) {
+          RoundedRectangle(cornerRadius: 6).fill(color.opacity(Self.waitOpacity))
+          RoundedRectangle(cornerRadius: 6).fill(color).frame(width: max(2, busy - 1.5))
+        }
+        .frame(width: max(2, width - 1.5))
+        .offset(x: x)
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Done")
-      .accessibilityAddTraits(isDone ? .isSelected : [])
     }
-    .opacity(isDone ? 0.5 : 1)
-  }
-}
-
-/// With its title when it has a row to itself.
-private struct AdaptiveDoneStyle: LabelStyle {
-  let showsTitle: Bool
-
-  func makeBody(configuration: LabelStyleConfiguration) -> some View {
-    HStack {
-      configuration.icon.font(.title2)
-      if showsTitle { configuration.title }
-    }
-  }
-}
-
-/// The recipes of a meal, in the order they were chosen. Leaves out the ones deleted since.
-private struct MealRecipes: FetchKeyRequest {
-  let ids: [Recipe.ID]
-
-  func fetch(_ db: Database) throws -> [RecipeDetails] {
-    try ids.compactMap { try RecipeDetails.Request(id: $0).fetch(db) }
+    .frame(height: 26)
   }
 }
 
@@ -243,16 +307,17 @@ struct MealCard: View {
   }
 
   var body: some View {
-    NavigationLink(value: AppRouter.Route.meal) {
+    Button {
+      AppRouter.shared.openMeal()
+    } label: {
       HStack(spacing: 14) {
-        Image(systemName: "fork.knife")
+        Image(systemName: plan.isCooking ? "play.fill" : "fork.knife")
           .font(.title3.weight(.semibold))
           .foregroundStyle(Color.accentForeground)
           .frame(width: 44, height: 44)
           .background(.tint, in: .circle)
         VStack(alignment: .leading, spacing: 2) {
-          Text("Ready at \(plan.readyAt.formatted(date: .omitted, time: .shortened))")
-            .font(.headline)
+          title.font(.headline)
           Text(recipes.map(\.name).formatted(.list(type: .and)))
             .font(.subheadline)
             // The secondary style is too dim on glass in dark mode.
@@ -272,6 +337,16 @@ struct MealCard: View {
     .buttonStyle(.plain)
     .padding(.horizontal, 16)
   }
+
+  private var title: Text {
+    if plan.isCooking {
+      Text("Continue cooking")
+    } else if plan.isFlexible {
+      Text("Your meal")
+    } else {
+      Text("Ready at \(plan.readyAt.formatted(date: .omitted, time: .shortened))")
+    }
+  }
 }
 
 #if DEBUG
@@ -280,8 +355,7 @@ struct MealCard: View {
       MealPlanScreen()
         .onAppear {
           MealPlanner.shared.start(
-            [SampleRecipes.risotto.id, SampleRecipes.bruschetta.id],
-            readyAt: .now.addingTimeInterval(3600))
+            [SampleRecipes.curry.id, SampleRecipes.bruschetta.id], readyAt: .now)
         }
     }
   }
