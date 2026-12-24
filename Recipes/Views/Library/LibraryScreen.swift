@@ -1,5 +1,6 @@
 import SQLiteData
 import SwiftUI
+import TipKit
 
 /// All the recipes, as a grid of photos that can be searched, filtered, sorted and selected.
 struct LibraryScreen: View {
@@ -19,7 +20,10 @@ struct LibraryScreen: View {
   @State private var isChoosingMeal = false
   @State private var selection = Set<Recipe.ID>()
   @State private var recipesToDelete: [Recipe.ID] = []
-  @State private var showsLinkPrompt = false
+  @State private var tips = TipGroup(.firstAvailable) {
+    CookWithTip()
+    CookTogetherTip()
+  }
   @State private var errorMessage: String?
   @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -50,6 +54,7 @@ struct LibraryScreen: View {
           if let plan = MealPlanner.shared.plan, !isSelecting, query.isEmpty {
             MealCard(plan: plan)
           }
+          if !isSelecting, query.isEmpty { tip }
           if recipes.count > 3 {
             FilterChips(recipes: recipes, filter: $filter)
           }
@@ -82,7 +87,11 @@ struct LibraryScreen: View {
         }
       }
       .toolbar { toolbar }
-      .addFromLink(isPresented: $showsLinkPrompt)
+      .addFromLink(isPresented: $appRouter.showsLinkPrompt)
+      .onChange(of: recipes.count, initial: true) { CookWithTip.recipeCount = recipes.count }
+      .onChange(of: appRouter.tab) { _, tab in
+        if tab == .cookWith { CookWithTip().invalidate(reason: .actionPerformed) }
+      }
       .confirmationDialog(
         deletionTitle, isPresented: isConfirmingDeletion, titleVisibility: .visible
       ) {
@@ -94,6 +103,18 @@ struct LibraryScreen: View {
       .onChange(of: $recipes.loadError?.localizedDescription, initial: true) { _, message in
         if let message { errorMessage = message }
       }
+    }
+  }
+
+  // MARK: - Tips
+
+  @ViewBuilder private var tip: some View {
+    if let tip = tips.currentTip as? CookWithTip {
+      TipView(tip) { _ in AppRouter.shared.tab = .cookWith }
+        .padding(.horizontal, 16)
+    } else if let tip = tips.currentTip as? CookTogetherTip, recipes.count >= 2 {
+      TipView(tip) { _ in startSelecting(forMeal: true) }
+        .padding(.horizontal, 16)
     }
   }
 
@@ -137,11 +158,16 @@ struct LibraryScreen: View {
       } description: {
         Text("Share a recipe page from Safari, paste a link, or write your own.")
       } actions: {
-        Button("Add from a link", systemImage: "link") { showsLinkPrompt = true }
+        Button("Add from a link", systemImage: "link") {
+          AppRouter.shared.showsLinkPrompt = true
+        }
           .buttonStyle(.glassProminent)
           .foregroundStyle(Color.accentForeground)
         Button("Write a recipe", systemImage: "square.and.pencil") {
           AppRouter.shared.destination = .addRecipe(.empty)
+        }
+        Button("Play the tutorial", systemImage: "graduationcap") {
+          AppRouter.shared.playTutorial()
         }
       }
     } else if !query.isEmpty, visibleRecipes.isEmpty {
@@ -183,7 +209,9 @@ struct LibraryScreen: View {
     } else {
       ToolbarItem(placement: .primaryAction) {
         Menu("Add a recipe", systemImage: "plus") {
-          Button("Add from a link", systemImage: "link") { showsLinkPrompt = true }
+          Button("Add from a link", systemImage: "link") {
+          AppRouter.shared.showsLinkPrompt = true
+        }
           Button("Write a recipe", systemImage: "square.and.pencil") {
             AppRouter.shared.destination = .addRecipe(.empty)
           }
@@ -231,6 +259,7 @@ struct LibraryScreen: View {
   private func startSelecting(forMeal: Bool) {
     selection.removeAll()
     isChoosingMeal = forMeal
+    if forMeal { CookTogetherTip().invalidate(reason: .actionPerformed) }
     withAnimation { isSelecting = true }
   }
 

@@ -39,6 +39,7 @@ struct SettingsScreen: View {
         amountsSection
         temperatureSection
         librarySection
+        helpSection
         #if DEBUG
           Section {
             NavigationLink {
@@ -135,6 +136,18 @@ struct SettingsScreen: View {
       } else {
         Text("Exports use the schema.org recipe format, which other apps can read.")
       }
+    }
+  }
+
+  private var helpSection: some View {
+    Section {
+      Button("Play the tutorial", systemImage: "graduationcap") {
+        AppRouter.shared.playTutorial()
+      }
+    } header: {
+      Text("Help")
+    } footer: {
+      Text("Cook a practice recipe to see how the app works. It isn’t added to your library.")
     }
   }
 

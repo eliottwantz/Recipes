@@ -30,6 +30,13 @@ final class AppRouter {
 
   var destination: Destination?
   private var finishedRecipeId: Recipe.ID?
+  /// Shown over everything else while it plays.
+  var tutorial: Tutorial?
+  /// Where to start it once Settings has closed.
+  private var tutorialAfterSettings: Tutorial.Page?
+  private var tutorialExit = Tutorial.Exit.library
+  /// Asks for a link in the library.
+  var showsLinkPrompt = false
 
   @CasePathable
   enum Destination: Equatable {
@@ -76,6 +83,7 @@ final class AppRouter {
     }
 
     destination = nil
+    tutorial = nil
     tab = .library
     path = [.recipe(recipeId)]
 
@@ -104,6 +112,7 @@ final class AppRouter {
   func finishCooking(_ recipeId: Recipe.ID) {
     finishedRecipeId = recipeId
     destination = nil
+    CookTogetherTip.noteCooked(recipeId)
   }
 
   /// The journal waits for the cooking screen to close, or it would stay dark like it.
@@ -112,6 +121,60 @@ final class AppRouter {
     finishedRecipeId = nil
     guard destination == nil else { return }
     destination = .journal(JournalEntry(id: UUID(), recipeId: recipeId))
+  }
+
+  // MARK: - Tutorial
+
+  /// Welcomes new users. Whoever already has recipes knows the app.
+  func startOnboardingIfNeeded(defaults: UserDefaults = .standard) {
+    guard !defaults.bool(forKey: Tutorial.isDoneKey), tutorial == nil, destination == nil,
+      path.isEmpty
+    else { return }
+    @Dependency(\.defaultDatabase) var database
+    withErrorReporting {
+      let hasRecipes = try database.read { try Tutorial.hasRecipes(in: $0) }
+      guard !hasRecipes else { return defaults.set(true, forKey: Tutorial.isDoneKey) }
+      var transaction = Transaction()
+      transaction.disablesAnimations = true
+      withTransaction(transaction) { tutorial = Tutorial(startingAt: .welcome) }
+    }
+  }
+
+  /// Without the welcome, for whoever wants to see it again.
+  func playTutorial(startingAt page: Tutorial.Page = .recipe) {
+    guard destination == nil else {
+      // Only one screen can be presented at a time.
+      tutorialAfterSettings = page
+      destination = nil
+      return
+    }
+    tutorial = Tutorial(startingAt: page)
+  }
+
+  func settingsDidClose() {
+    guard let page = tutorialAfterSettings else { return }
+    tutorialAfterSettings = nil
+    playTutorial(startingAt: page)
+  }
+
+  func closeTutorial(to exit: Tutorial.Exit = .library) {
+    tutorialExit = exit
+    tutorial = nil
+  }
+
+  func tutorialDidClose() {
+    UserDefaults.standard.set(true, forKey: Tutorial.isDoneKey)
+    TimerManager.shared.cancelTimers(for: Tutorial.practiceRecipe.id)
+    let exit = tutorialExit
+    tutorialExit = .library
+    guard exit != .library, destination == nil else { return }
+    tab = .library
+    path = []
+    switch exit {
+    case .library: break
+    case .addFromLink: showsLinkPrompt = true
+    case .writeRecipe: destination = .addRecipe(.empty)
+    }
   }
 
   @discardableResult

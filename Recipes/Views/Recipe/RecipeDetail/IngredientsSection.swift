@@ -166,6 +166,7 @@ private struct ServingsStepper: View {
     }
     .padding(4)
     .background(Color.cardBackground, in: .capsule)
+    .tutorialHighlight(.servings, cornerRadius: 21)
     .sensoryFeedback(.selection, trigger: scaleFactor)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(servings > 0 ? "Servings" : "Amounts")

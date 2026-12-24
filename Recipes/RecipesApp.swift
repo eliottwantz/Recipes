@@ -8,6 +8,7 @@
 import IssueReporting
 import SQLiteData
 import SwiftUI
+import TipKit
 import os
 
 @main
@@ -28,6 +29,11 @@ struct RecipesApp: App {
     } catch {
       logger.fault("Could not open the database: \(error)")
       storageError = error
+    }
+    do {
+      try Tips.configure([.displayFrequency(.daily)])
+    } catch {
+      logger.error("Could not set up the tips: \(error)")
     }
   }
 

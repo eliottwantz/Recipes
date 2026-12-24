@@ -10,6 +10,8 @@ import SwiftUI
 import SwiftUINavigation
 
 struct ContentView: View {
+  @Environment(\.colorScheme) private var colorScheme
+
   var body: some View {
     @Bindable var appRouter = AppRouter.shared
 
@@ -26,13 +28,21 @@ struct ContentView: View {
     .sheet(item: $appRouter.destination.addRecipe) { AddRecipeScreen(recipeDetails: $0) }
     .sheet(item: $appRouter.destination.editRecipe) { RecipeEditScreen(recipeDetails: $0) }
     .sheet(item: $appRouter.destination.journal) { JournalEntryScreen(entry: $0) }
-    .sheet(isPresented: $appRouter.destination.settings) { SettingsScreen() }
+    .sheet(
+      isPresented: $appRouter.destination.settings, onDismiss: { appRouter.settingsDidClose() }
+    ) {
+      SettingsScreen()
+    }
     .fullScreenCover(
       item: $appRouter.destination.cooking,
       onDismiss: { appRouter.cookingScreenDidClose() }
     ) { $session in
       CookingContainer(session: $session)
     }
+    .fullScreenCover(item: $appRouter.tutorial, onDismiss: { appRouter.tutorialDidClose() }) {
+      TutorialScreen(tutorial: $0, colorScheme: colorScheme)
+    }
+    .onAppear { appRouter.startOnboardingIfNeeded() }
   }
 }
 

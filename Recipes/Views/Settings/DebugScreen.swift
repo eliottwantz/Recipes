@@ -8,6 +8,7 @@
   import CloudKit
   import SQLiteData
   import SwiftUI
+  import TipKit
   import UserNotifications
 
   /// Values for debugging, in Debug builds only: everything the Push Notifications Console needs,
@@ -29,6 +30,18 @@
         appSection
         accountSection
         dataSection
+        Section {
+          Button {
+            AppRouter.shared.playTutorial(startingAt: .welcome)
+          } label: {
+            Text(verbatim: "Show the welcome")
+          }
+          Button {
+            Tips.showAllTipsForTesting()
+          } label: {
+            Text(verbatim: "Show all tips until the app restarts")
+          }
+        }
       }
       .navigationTitle(Text(verbatim: "Debug"))
       .navigationBarTitleDisplayMode(.inline)

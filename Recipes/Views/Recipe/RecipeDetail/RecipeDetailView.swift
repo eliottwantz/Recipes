@@ -21,14 +21,16 @@ struct RecipeDetailView: View {
   @AppStorage(MetricAmounts.key) private var showsMetric = MetricAmounts.isOnByDefault
   @State private var part = Part.ingredients
   @State private var showsTitle = false
+  @Environment(Tutorial.self) private var tutorial: Tutorial?
 
   private var recipe: Recipe { recipeDetails.recipe }
-  private static let heroHeight: CGFloat = 380
+  /// Lower in the tutorial, which is about what's under it.
+  private var heroHeight: CGFloat { tutorial == nil ? 380 : 260 }
 
   var body: some View {
     ScrollView {
       VStack(spacing: 0) {
-        RecipeHero(recipeDetails: recipeDetails, height: Self.heroHeight)
+        RecipeHero(recipeDetails: recipeDetails, height: heroHeight)
         content
           .padding(.horizontal, 16)
           .padding(.top, 20)
@@ -42,15 +44,18 @@ struct RecipeDetailView: View {
     .ignoresSafeArea(.container, edges: .top)
     // A blur that the content shows through, rather than an opaque bar with a line under it.
     .scrollEdgeEffectStyle(.soft, for: .top)
-    .onScrollGeometryChange(for: Bool.self) { geometry in
-      geometry.contentOffset.y > Self.heroHeight - 120
+    .onScrollGeometryChange(for: Bool.self) { [heroHeight] geometry in
+      geometry.contentOffset.y > heroHeight - 120
     } action: { _, isPastHero in
       withAnimation(.easeOut(duration: 0.2)) { showsTitle = isPastHero }
     }
     .navigationTitle(showsTitle ? recipe.name : "")
     .navigationBarTitleDisplayMode(.inline)
     .safeAreaBar(edge: .bottom) {
-      if !recipeDetails.instructions.isEmpty { startButton }
+      VStack(spacing: 14) {
+        TutorialBubble()
+        if !recipeDetails.instructions.isEmpty { startButton }
+      }
     }
     .onAppear {
       if recipeDetails.ingredients.isEmpty { part = .steps }
@@ -90,8 +95,11 @@ struct RecipeDetailView: View {
       if let notes = recipe.notes {
         DetailSection("Notes") { Text(notes.shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric)).detailCard() }
       }
-      JournalSection(recipeId: recipe.id)
-      PhotosSection(recipeDetails: recipeDetails)
+      // The practice recipe isn't in the database, so nothing can be added to it.
+      if tutorial == nil {
+        JournalSection(recipeId: recipe.id)
+        PhotosSection(recipeDetails: recipeDetails)
+      }
       if let nutrition = recipe.nutrition, !nutrition.isEmpty {
         NutritionSection(nutrition: nutrition)
       }
@@ -122,7 +130,11 @@ struct RecipeDetailView: View {
 
   private var startButton: some View {
     Button {
-      AppRouter.shared.openCookingScreen(for: recipeDetails.id, scaleFactor: scaleFactor)
+      if let tutorial {
+        tutorial.startCooking()
+      } else {
+        AppRouter.shared.openCookingScreen(for: recipeDetails.id, scaleFactor: scaleFactor)
+      }
     } label: {
       Label("Start cooking", systemImage: "play.fill")
         .font(.headline)
@@ -132,6 +144,7 @@ struct RecipeDetailView: View {
     }
     .buttonStyle(.glassProminent)
     .controlSize(.large)
+    .tutorialHighlight(.startCooking, cornerRadius: 28)
     .padding(.horizontal, 16)
     .padding(.bottom, 4)
   }

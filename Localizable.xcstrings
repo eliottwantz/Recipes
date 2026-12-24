@@ -279,6 +279,36 @@
         }
       }
     },
+    "2 cloves of garlic, grated" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 gousses d’ail, râpées"
+          }
+        }
+      }
+    },
+    "2 tbsp butter" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 c. à soupe de beurre"
+          }
+        }
+      }
+    },
+    "4 slices of bread" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 tranches de pain"
+          }
+        }
+      }
+    },
     "× %@" : {
       "localizations" : {
         "fr" : {
@@ -471,12 +501,32 @@
         }
       }
     },
+    "Add your recipes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez vos recettes"
+          }
+        }
+      }
+    },
     "Added" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouté"
+          }
+        }
+      }
+    },
+    "After a real recipe, you can keep a photo and a note for next time." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après une vraie recette, vous pourrez garder une photo et une note pour la prochaine fois."
           }
         }
       }
@@ -566,6 +616,16 @@
         }
       }
     },
+    "As the recipe says" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comme dans la recette"
+          }
+        }
+      }
+    },
     "Ask Muse" : {
       "localizations" : {
         "fr" : {
@@ -592,6 +652,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retour"
+          }
+        }
+      }
+    },
+    "Bake at 200°C until golden, and enjoy." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enfournez à 200°C jusqu’à ce que ce soit doré, et régalez-vous."
           }
         }
       }
@@ -646,6 +716,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Catégorie"
+          }
+        }
+      }
+    },
+    "Celsius first" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celsius d’abord"
           }
         }
       }
@@ -752,6 +832,16 @@
         }
       }
     },
+    "Choose what’s for dinner, and get one timeline so everything is ready together." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le menu, et suivez un seul programme pour que tout soit prêt en même temps."
+          }
+        }
+      }
+    },
     "Choose “Cook several dishes” in the menu of your library." : {
       "localizations" : {
         "fr" : {
@@ -782,6 +872,16 @@
         }
       }
     },
+    "Collect them from anywhere. Cook them with your hands full." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rassemblez-les de partout. Cuisinez-les même les mains prises."
+          }
+        }
+      }
+    },
     "Compare" : {
       "localizations" : {
         "fr" : {
@@ -802,12 +902,42 @@
         }
       }
     },
+    "Continue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer"
+          }
+        }
+      }
+    },
     "Convert to Grams and Milliliters" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Convertir en grammes et millilitres"
+          }
+        }
+      }
+    },
+    "Cook a practice recipe" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuisinez une recette d’essai"
+          }
+        }
+      }
+    },
+    "Cook a practice recipe to see how the app works. It isn’t added to your library." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuisinez une recette d’essai pour voir comment l’app fonctionne. Elle n’est pas ajoutée à vos recettes."
           }
         }
       }
@@ -832,6 +962,26 @@
         }
       }
     },
+    "Cook with what you have" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuisinez avec ce que vous avez"
+          }
+        }
+      }
+    },
+    "Cook without touching the screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuisinez sans toucher l’écran"
+          }
+        }
+      }
+    },
     "Cook with…" : {
       "localizations" : {
         "fr" : {
@@ -848,6 +998,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuisinée le"
+          }
+        }
+      }
+    },
+    "Cooking for 4?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous êtes 4 à table ?"
           }
         }
       }
@@ -1233,6 +1393,16 @@
         }
       }
     },
+    "Explore on my own" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explorer par moi-même"
+          }
+        }
+      }
+    },
     "Export" : {
       "localizations" : {
         "fr" : {
@@ -1307,6 +1477,16 @@
         }
       }
     },
+    "Fahrenheit first" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fahrenheit d’abord"
+          }
+        }
+      }
+    },
     "Failed to read the shared content." : {
       "localizations" : {
         "fr" : {
@@ -1377,6 +1557,16 @@
         }
       }
     },
+    "Found a recipe in a video? Muse can add it for you. Set it up in Settings." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une recette trouvée dans une vidéo ? Muse peut l’ajouter pour vous. Configurez-le dans les réglages."
+          }
+        }
+      }
+    },
     "Found in the recipe." : {
       "localizations" : {
         "fr" : {
@@ -1393,6 +1583,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dans cette étape"
+          }
+        }
+      }
+    },
+    "Garlic Toast" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tartines à l’ail"
+          }
+        }
+      }
+    },
+    "Garlic toast, no kitchen needed. You’ll know your way around in about 2 minutes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des tartines à l’ail, sans cuisine. En 2 minutes environ, l’app n’aura plus de secrets pour vous."
+          }
+        }
+      }
+    },
+    "Get started" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer"
           }
         }
       }
@@ -1417,12 +1637,32 @@
         }
       }
     },
+    "Go to my library" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller à mes recettes"
+          }
+        }
+      }
+    },
     "Go to step %lld" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aller à l’étape %lld"
+          }
+        }
+      }
+    },
+    "Grams and milliliters" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grammes et millilitres"
           }
         }
       }
@@ -1443,6 +1683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mains libres"
+          }
+        }
+      }
+    },
+    "Help" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aide"
           }
         }
       }
@@ -1475,6 +1725,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "C’était comment ?"
+          }
+        }
+      }
+    },
+    "How do you measure?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment mesurez-vous ?"
           }
         }
       }
@@ -1613,6 +1873,26 @@
         }
       }
     },
+    "It stays at the top. Go to the next step: tap or swipe." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste en haut. Touchez « Suivant » ou balayez l’écran."
+          }
+        }
+      }
+    },
+    "Its timer rings even when your iPhone is locked." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son minuteur sonne même si l’iPhone est verrouillé."
+          }
+        }
+      }
+    },
     "Journal Entry" : {
       "localizations" : {
         "fr" : {
@@ -1639,6 +1919,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mots-clés"
+          }
+        }
+      }
+    },
+    "Last step" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière étape"
           }
         }
       }
@@ -1673,12 +1963,32 @@
         }
       }
     },
+    "Let’s cook" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est parti"
+          }
+        }
+      }
+    },
     "Library" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bibliothèque"
+          }
+        }
+      }
+    },
+    "Listen for the alarm" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendez la sonnerie"
           }
         }
       }
@@ -1719,6 +2029,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Repas"
+          }
+        }
+      }
+    },
+    "Messy hands?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les mains sales ?"
           }
         }
       }
@@ -1764,6 +2084,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Manque : %@"
+          }
+        }
+      }
+    },
+    "Mix the butter and the garlic for 10 seconds." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mélangez le beurre et l’ail pendant 10 secondes."
           }
         }
       }
@@ -1970,6 +2300,26 @@
         }
       }
     },
+    "No timer, no problem" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de minuteur, pas de problème"
+          }
+        }
+      }
+    },
+    "No voice, no problem" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de voix, pas de problème"
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "fr" : {
@@ -2094,6 +2444,16 @@
         }
       }
     },
+    "On a recipe page, tap Share, then Recipes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur la page d’une recette, touchez Partager, puis Recipes."
+          }
+        }
+      }
+    },
     "Open %@" : {
       "localizations" : {
         "fr" : {
@@ -2210,6 +2570,16 @@
         }
       }
     },
+    "Paste a link" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez un lien"
+          }
+        }
+      }
+    },
     "Paste it in a new chat. Muse connects to the app and creates a Recipes side chat." : {
       "localizations" : {
         "fr" : {
@@ -2298,6 +2668,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photos"
+          }
+        }
+      }
+    },
+    "Play the tutorial" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer le tutoriel"
           }
         }
       }
@@ -2402,6 +2782,16 @@
         }
       }
     },
+    "Ready to move on?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On continue ?"
+          }
+        }
+      }
+    },
     "Recipe" : {
       "localizations" : {
         "fr" : {
@@ -2452,6 +2842,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recettes vous prévient dès que Muse envoie une recette, et l’ajoute à votre bibliothèque."
+          }
+        }
+      }
+    },
+    "Recipes made for cooking" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des recettes faites pour cuisiner"
           }
         }
       }
@@ -2636,12 +3036,32 @@
         }
       }
     },
+    "Say or type your ingredients, and see which of your recipes use them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites ou écrivez vos ingrédients, et voyez quelles recettes les utilisent."
+          }
+        }
+      }
+    },
     "Say what you have" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dites ce que vous avez"
+          }
+        }
+      }
+    },
+    "Say “next”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites « suivant »"
           }
         }
       }
@@ -2757,6 +3177,16 @@
         }
       }
     },
+    "See what you changed at any time, and go back if you prefer the original." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voyez vos changements à tout moment, et revenez à l’original si vous le préférez."
+          }
+        }
+      }
+    },
     "Select recipes" : {
       "comment" : "A button that allows the user to select multiple recipes.",
       "isCommentAutoGenerated" : true,
@@ -2861,6 +3291,16 @@
         }
       }
     },
+    "Share from Safari" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagez depuis Safari"
+          }
+        }
+      }
+    },
     "Show" : {
       "localizations" : {
         "fr" : {
@@ -2941,6 +3381,16 @@
         }
       }
     },
+    "Skip" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer"
+          }
+        }
+      }
+    },
     "Sodium" : {
       "localizations" : {
         "fr" : {
@@ -2979,6 +3429,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Source"
+          }
+        }
+      }
+    },
+    "Spread it on the bread, all the way to the edges." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étalez le mélange sur le pain, jusqu’aux bords."
           }
         }
       }
@@ -3115,6 +3575,16 @@
         }
       }
     },
+    "Stop it when it rings, or tap it at the top." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêtez-le quand il sonne, ou touchez-le en haut."
+          }
+        }
+      }
+    },
     "Stop the alarm" : {
       "localizations" : {
         "fr" : {
@@ -3167,12 +3637,62 @@
         }
       }
     },
+    "Tap + until it says 4 servings, and watch the amounts." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez + jusqu’à 4 portions, et regardez les quantités changer."
+          }
+        }
+      }
+    },
     "Tap an ingredient to scale the recipe to how much you have." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Touchez un ingrédient pour ajuster la recette à la quantité que vous avez."
+          }
+        }
+      }
+    },
+    "Tap the button, or swipe." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez le bouton, ou balayez l’écran."
+          }
+        }
+      }
+    },
+    "Tap the hand at the top, then turn on Voice Control." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez la main en haut, puis activez la commande vocale."
+          }
+        }
+      }
+    },
+    "Tap the time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez le temps"
+          }
+        }
+      }
+    },
+    "Tap “Done” when your dish is ready." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez « Fini » quand votre plat est prêt."
           }
         }
       }
@@ -3197,6 +3717,26 @@
         }
       }
     },
+    "That’s it!" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et voilà !"
+          }
+        }
+      }
+    },
+    "The amounts are for 4 now. Tap “Start cooking”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les quantités sont maintenant pour 4. Touchez « Commencer à cuisiner »."
+          }
+        }
+      }
+    },
     "The app's storage could not be found." : {
       "localizations" : {
         "fr" : {
@@ -3213,6 +3753,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’entrée du journal n’a pas pu être enregistrée"
+          }
+        }
+      }
+    },
+    "The original is safe" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’original est conservé"
           }
         }
       }
@@ -3613,6 +4163,36 @@
         }
       }
     },
+    "Try it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer"
+          }
+        }
+      }
+    },
+    "Turn on Face Gestures, then wink to change step." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez les gestes du visage, puis clignez d’un œil pour changer d’étape."
+          }
+        }
+      }
+    },
+    "Type it in yourself." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez-la vous-même."
+          }
+        }
+      }
+    },
     "Under 30 min" : {
       "localizations" : {
         "fr" : {
@@ -3727,6 +4307,16 @@
         }
       }
     },
+    "Works with most recipe sites." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionne avec la plupart des sites de recettes."
+          }
+        }
+      }
+    },
     "Write a recipe" : {
       "localizations" : {
         "fr" : {
@@ -3737,12 +4327,52 @@
         }
       }
     },
+    "Write your own" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrivez la vôtre"
+          }
+        }
+      }
+    },
     "Yield" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quantité obtenue"
+          }
+        }
+      }
+    },
+    "You can allow alarms later in the Settings app. Go to the next step." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pourrez autoriser les alarmes plus tard dans Réglages. Passez à l’étape suivante."
+          }
+        }
+      }
+    },
+    "You can change this later in Settings." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pourrez changer cela dans les réglages."
+          }
+        }
+      }
+    },
+    "You can turn it on later. Go to the next step." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pourrez l’activer plus tard. Passez à l’étape suivante."
           }
         }
       }
@@ -3763,6 +4393,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos modifications sont perdues. Les notes, les photos et le journal restent."
+          }
+        }
+      }
+    },
+    "Your iPhone is listening. No need to touch it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre iPhone vous écoute. Pas besoin de le toucher."
           }
         }
       }
@@ -3797,6 +4437,16 @@
         }
       }
     },
+    "Your timer follows you" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le minuteur vous suit"
+          }
+        }
+      }
+    },
     "Your version" : {
       "localizations" : {
         "fr" : {
@@ -3823,6 +4473,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre version reste, et les prochaines modifications seront comparées avec elle."
+          }
+        }
+      }
+    },
+    "You’re ready to cook" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À vous de cuisiner"
           }
         }
       }

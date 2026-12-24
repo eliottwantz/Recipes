@@ -1,5 +1,6 @@
 import SQLiteData
 import SwiftUI
+import TipKit
 
 /// Opens the comparison, for recipes the user has changed.
 struct OriginalLink: View {
@@ -14,7 +15,9 @@ struct OriginalLink: View {
 
   var body: some View {
     if let version = original?.version {
+      TipView(CompareTip(), arrowEdge: .bottom)
       Button {
+        CompareTip().invalidate(reason: .actionPerformed)
         showsComparison = true
       } label: {
         HStack {

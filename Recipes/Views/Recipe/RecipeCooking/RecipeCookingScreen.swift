@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import TipKit
 
 /// One step at a time, in large type with big buttons, readable from across the counter.
 struct RecipeCookingScreen: View {
@@ -28,6 +29,9 @@ struct RecipeCookingScreen: View {
   @State private var showsTimers = false
   @State private var faceTracking = FaceTrackingManager()
   @State private var voice = CookingVoice()
+  @State private var usedHandsFree = false
+  /// While the practice recipe is being cooked.
+  @Environment(Tutorial.self) private var tutorial: Tutorial?
 
   private var instructions: [RecipeInstruction] { recipeDetails.instructions }
 
@@ -57,8 +61,14 @@ struct RecipeCookingScreen: View {
             }
             pages
               .toastPresenter()
+            TutorialBubble()
+              .padding(.bottom, 8)
             StepButtons(step: step, count: instructions.count) {
-              AppRouter.shared.finishCooking(recipeDetails.id)
+              if let tutorial {
+                tutorial.show(.finished)
+              } else {
+                AppRouter.shared.finishCooking(recipeDetails.id)
+              }
             }
           }
         }
@@ -68,7 +78,13 @@ struct RecipeCookingScreen: View {
         .background(.black)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button(role: .close) { AppRouter.shared.closeCookingScreen() }
+            Button(role: .close) {
+              if tutorial == nil {
+                AppRouter.shared.closeCookingScreen()
+              } else {
+                AppRouter.shared.closeTutorial()
+              }
+            }
           }
           ToolbarItem(placement: .primaryAction) { handsFreeMenu }
           ToolbarSpacer(.fixed, placement: .primaryAction)
@@ -112,8 +128,15 @@ struct RecipeCookingScreen: View {
       ToastManager.shared.dismiss()
       faceTracking.stop()
       Task { await voice.stop() }
+      if tutorial == nil, !usedHandsFree {
+        Task { await FaceGesturesTip.cookedByHand.donate() }
+      }
     }
-    .onChange(of: step.wrappedValue) { if voice.readsSteps { readStep() } }
+    .onChange(of: step.wrappedValue) { _, step in
+      if voice.readsSteps { readStep() }
+      tutorial?.stepChanged(to: step, isTimerRunning: hasTimer)
+    }
+    .onChange(of: hasTimer) { tutorial?.timersChanged(isRunning: hasTimer) }
     .onChange(of: scenePhase) { _, phase in
       switch phase {
       case .background: Task { await voice.suspend() }
@@ -153,6 +176,10 @@ struct RecipeCookingScreen: View {
 
   // MARK: - Timers
 
+  private var hasTimer: Bool {
+    TimerManager.shared.timers.contains { $0.recipeId == recipeDetails.id }
+  }
+
   private var timersButton: some View {
     let timerCount = TimerManager.shared.timers.count
     return Button("Timers", systemImage: "timer") {
@@ -180,6 +207,8 @@ struct RecipeCookingScreen: View {
           voice.answer(String(localized: "Timer started: \(duration)"))
         }
       } catch {
+        // The tutorial goes on without it, and says so.
+        if let tutorial { return tutorial.timerFailed() }
         ToastManager.shared.show(
           error, title: String(localized: "The timer could not be started"))
       }
@@ -192,14 +221,24 @@ struct RecipeCookingScreen: View {
   /// is on.
   private var handsFreeMenu: some View {
     let isOn = faceTracking.isTracking || voice.isListening || voice.readsSteps
+    let isTaught = tutorial?.lesson == .handsFree
     return Button {
       showsHandsFreeOptions = true
     } label: {
       Label("Hands-free", systemImage: isOn ? "hand.raised.fill" : "hand.raised")
         .symbolEffect(.pulse, isActive: faceTracking.isTracking || voice.isListening)
+        .symbolEffect(.wiggle, options: .repeat(.periodic(delay: 1.5)), isActive: isTaught)
         .foregroundStyle(isOn ? Color.green : .primary)
     }
     .tint(isOn ? .green : nil)
+    .popoverTip(
+      tutorial == nil && FaceTrackingManager.isSupported ? FaceGesturesTip() : nil,
+      arrowEdge: .top)
+    .onChange(of: isOn) {
+      guard isOn else { return }
+      usedHandsFree = true
+      if faceTracking.isTracking { FaceGesturesTip().invalidate(reason: .actionPerformed) }
+    }
     // Not a menu: it would close as soon as the button's icon changes, after a single option.
     .popover(isPresented: $showsHandsFreeOptions) {
       VStack(alignment: .leading, spacing: 20) {
@@ -268,8 +307,14 @@ struct RecipeCookingScreen: View {
         do {
           let hints = recipeDetails.ingredients.map(\.text.ingredientName)
           try await voice.startListening(hints: hints, onCommand: handle)
+          if let tutorial, voice.isListening {
+            tutorial.voiceStarted()
+            // It would hide the step that is about to change.
+            showsHandsFreeOptions = false
+          }
         } catch {
           voiceError = error.localizedDescription
+          tutorial?.voiceFailed()
         }
       }
     }
@@ -561,6 +606,8 @@ private struct StepButtons: View {
       }
       .foregroundStyle(.black)
       .background(.tint, in: .rect(cornerRadius: 24))
+      .tutorialHighlight(
+        .timerRefused, .timerRuns, .voiceRefused, .nextStep, .lastStep, cornerRadius: 24)
     }
     .buttonStyle(.plain)
     .frame(height: 76)
