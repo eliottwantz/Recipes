@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const text = z.string().trim().min(1).max(5000);
+export const text = z.string().trim().min(1).max(5000);
 
 const duration = z
   .string()
@@ -9,9 +9,14 @@ const duration = z
     'Must be an ISO 8601 duration such as "PT45M" or "PT1H30M"',
   );
 
-const httpUrl = z.url({ protocol: /^https?$/, error: "Must be a full http(s) URL" }).max(2048);
+export const httpUrl = z.url({ protocol: /^https?$/, error: "Must be a full http(s) URL" }).max(2048);
 
-const step = z.object({ "@type": z.literal("HowToStep").optional(), text });
+export const step = z.object({ "@type": z.literal("HowToStep").optional(), text });
+
+export const author = z.object({
+  "@type": z.enum(["Person", "Organization"]).optional(),
+  name: text.max(300),
+});
 
 const section = z.object({
   "@type": z.literal("HowToSection"),
@@ -42,7 +47,7 @@ const nutrition = z.object({
   proteinContent: amount("g"),
 });
 
-const list = z.union([z.string().max(1000), z.array(z.string().max(200)).max(50)]).optional();
+export const list = z.union([z.string().max(1000), z.array(z.string().max(200)).max(50)]).optional();
 
 /** A schema.org Recipe, limited to what the app can use. Unknown fields are dropped. */
 export const recipeSchema = z.object({
@@ -50,9 +55,7 @@ export const recipeSchema = z.object({
   "@type": z.literal("Recipe").optional(),
   name: text.max(300).describe("Recipe title"),
   url: httpUrl.optional().describe("Link the recipe came from. Always include it when there is one."),
-  author: z
-    .object({ "@type": z.enum(["Person", "Organization"]).optional(), name: text.max(300) })
-    .optional(),
+  author: author.optional(),
   description: z.string().max(5000).optional().describe("A short introduction to the dish"),
   recipeCategory: list.describe('Such as "Dessert" or "Main course"'),
   recipeCuisine: list.describe('Such as "Italian"'),

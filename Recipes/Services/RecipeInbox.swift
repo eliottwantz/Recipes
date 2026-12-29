@@ -8,14 +8,14 @@ import Foundation
 import SQLiteData
 import os
 
-/// Moves recipes sent by Muse from the server into the library.
+/// Moves recipes and techniques sent by Muse from the server into the library.
 @MainActor
 final class RecipeInbox {
   static let shared = RecipeInbox()
 
   private var currentImport: Task<Bool, Never>?
-  /// Where each inbox item ended up, which differs from its own ID when it was a duplicate.
-  private var importedRecipes: [UUID: Recipe.ID] = [:]
+  /// Where each inbox item ended up. A recipe has another ID than its item when it was a duplicate.
+  private var imported: [UUID: AppRouter.Route] = [:]
 
   private init() {}
 
@@ -30,10 +30,15 @@ final class RecipeInbox {
     return await task.value
   }
 
-  /// Opens the recipe a notification was about, importing it first if needed.
-  func openRecipe(inboxID: UUID) async {
-    if importedRecipes[inboxID] == nil { await importPending() }
-    AppRouter.shared.navigateToRecipe(importedRecipes[inboxID] ?? inboxID)
+  /// Opens the recipe or technique a notification was about, importing it first if needed.
+  func open(inboxID: UUID) async {
+    if imported[inboxID] == nil { await importPending() }
+    switch imported[inboxID] {
+    case .technique(let id): AppRouter.shared.navigateToTechnique(id)
+    case .recipe(let id): AppRouter.shared.navigateToRecipe(id)
+    // Imported by an earlier launch, or by another device: a recipe keeps the item's ID.
+    default: AppRouter.shared.navigateToRecipe(inboxID)
+    }
   }
 
   private func runImport() async -> Bool {
@@ -64,7 +69,20 @@ final class RecipeInbox {
   private func save(_ item: RecipesAPI.InboxItem) async throws -> Bool {
     @Dependency(\.defaultDatabase) var database
     let id = item.id
-    let website = item.recipe.url
+    let source: SchemaRecipe
+    switch item.content {
+    case .recipe(let recipe): source = recipe
+    case .technique(let technique):
+      let details = TechniqueDetails(technique)
+      let isNew = try await database.write { db in
+        let isNew = try details.add(to: db)
+        if isNew { try RecipeTechnique.linkAll(from: technique.url, in: db) }
+        return isNew
+      }
+      imported[id] = .technique(details.id)
+      return isNew
+    }
+    let website = source.url
 
     let existingID = try await database.read { db in
       try Recipe
@@ -73,13 +91,16 @@ final class RecipeInbox {
         .fetchOne(db)
     }
     if let existingID {
-      importedRecipes[id] = existingID
+      imported[id] = .recipe(existingID)
       return false
     }
 
-    let details = await RecipeImporter().details(for: item.recipe, id: id)
-    try await database.write { try details.save(in: $0) }
-    importedRecipes[id] = id
+    let details = await RecipeImporter().details(for: source, id: id)
+    try await database.write { db in
+      try details.save(in: db)
+      try RecipeTechnique.linkAll(from: website, in: db)
+    }
+    imported[id] = .recipe(id)
     return true
   }
 }

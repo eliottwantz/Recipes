@@ -22,6 +22,21 @@ const recipe = {
   nutrition: { "@type": "NutritionInformation", calories: "180 kcal", sodiumContent: "2 mg" },
 };
 
+/** From https://www.youtube.com/watch?v=wui_K72jtp8: tips, without ingredients or servings. */
+const technique = {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  topic: "cuire-saumon-poele",
+  name: "Saumon à la peau croustillante",
+  description: "Une peau sèche dans une poêle chaude devient croustillante.",
+  steps: [{ "@type": "HowToStep", text: "Séchez la peau." }, "Posez le filet côté peau."],
+  mistakes: ["Retourner le filet trop tôt"],
+  parameters: [{ "@type": "PropertyValue", name: "Cuisson", value: "La peau se décolle toute seule" }],
+  appliesTo: ["saumon"],
+  tool: ["Poêle"],
+  url: "https://www.youtube.com/watch?v=wui_K72jtp8",
+};
+
 let pushes: { url: string; headers: Headers; body: any }[] = [];
 let pushReply = () => new Response(null, { status: 200 });
 
@@ -88,17 +103,20 @@ async function rpc(key: string, method: string, params: unknown = {}) {
   return { status: response.status, body: JSON.parse(data) };
 }
 
-const create = async (key: string, args: unknown) =>
-  (await rpc(key, "tools/call", { name: "create_recipe", arguments: args })).body;
+const create = async (key: string, args: unknown, name = "create_recipe") =>
+  (await rpc(key, "tools/call", { name, arguments: args })).body;
+const teach = async (key: string, args: unknown) => create(key, args, "create_technique");
 
-const inbox = async (token: string) => (await call("GET", "/v1/inbox", token)).json().items;
+/** What the app gets, and what versions of it without techniques do. */
+const inbox = async (token: string) => (await call("GET", "/v1/inbox?include=techniques", token)).json().items;
+const oldInbox = async (token: string) => (await call("GET", "/v1/inbox", token)).json().items;
 
 test("a recipe goes from Muse to the app and is deleted once acknowledged", async () => {
   const user = await signIn();
   await call("PUT", "/v1/device", user.app, { token: deviceToken, environment: "development" });
 
   const tools = (await rpc(user.mcp, "tools/list")).body.result.tools;
-  expect(tools.map((tool: any) => tool.name)).toEqual(["create_recipe"]);
+  expect(tools.map((tool: any) => tool.name)).toEqual(["create_recipe", "create_technique"]);
 
   const result = (await create(user.mcp, recipe)).result;
   expect(result.structuredContent.status).toBe("queued");
@@ -107,11 +125,59 @@ test("a recipe goes from Muse to the app and is deleted once acknowledged", asyn
   expect(pushes).toHaveLength(1);
   expect(pushes[0]!.url).toBe(`https://api.sandbox.push.apple.com/3/device/${deviceToken}`);
   expect(pushes[0]!.headers.get("apns-topic")).toBe(env.APPLE_BUNDLE_ID);
-  expect(pushes[0]!.body).toMatchObject({ inboxId: id, aps: { alert: { body: recipe.name } } });
+  expect(pushes[0]!.body).toMatchObject({ inboxId: id, aps: { alert: { "title-loc-key": "New recipe", body: recipe.name } } });
 
   expect(await inbox(user.app)).toEqual([{ id, recipe }]);
   expect((await call("DELETE", `/v1/inbox/${id}`, user.app)).status).toBe(204);
   expect(await inbox(user.app)).toEqual([]);
+});
+
+test("a technique goes from Muse to the app and is deleted once acknowledged", async () => {
+  const user = await signIn();
+  await call("PUT", "/v1/device", user.app, { token: deviceToken, environment: "development" });
+
+  const { id, status } = (await teach(user.mcp, technique)).result.structuredContent;
+  expect(status).toBe("queued");
+  expect(pushes[0]!.body).toMatchObject({
+    inboxId: id,
+    aps: { alert: { "title-loc-key": "New technique", body: technique.name } },
+  });
+
+  expect(await inbox(user.app)).toEqual([{ id, technique }]);
+  expect((await call("DELETE", `/v1/inbox/${id}`, user.app)).status).toBe(204);
+  expect(await inbox(user.app)).toEqual([]);
+});
+
+test("versions of the app without techniques only get the recipes", async () => {
+  const user = await signIn();
+  await teach(user.mcp, technique);
+  const { id } = (await create(user.mcp, recipe)).result.structuredContent;
+  expect(await oldInbox(user.app)).toEqual([{ id, recipe }]);
+  expect(await inbox(user.app)).toHaveLength(2);
+});
+
+test("one link can hold a recipe and several techniques, each queued once", async () => {
+  const user = await signIn();
+  const statuses = [
+    await create(user.mcp, { ...recipe, url: technique.url }),
+    await teach(user.mcp, technique),
+    await teach(user.mcp, { ...technique, topic: "secher-poisson" }),
+    // Another video on the same technique, which the app merges.
+    await teach(user.mcp, { ...technique, url: "https://example.com/saumon" }),
+    await teach(user.mcp, technique),
+  ].map((response) => response.result.structuredContent.status);
+  expect(statuses).toEqual(["queued", "queued", "queued", "queued", "already_queued"]);
+  expect(await inbox(user.app)).toHaveLength(4);
+});
+
+test("invalid techniques are refused with an explanation", async () => {
+  const user = await signIn();
+  const message = JSON.stringify(await teach(user.mcp, { ...technique, topic: "Cuire le saumon à la poêle", steps: [] }));
+  expect(message).toContain("Must be a slug");
+  expect(message).toContain("At least one step is required");
+  // Ingredients aren't part of a technique, so a recipe can't be passed off as one.
+  await teach(user.mcp, { ...technique, recipeIngredient: ["1 saumon"], recipeYield: "4" });
+  expect(await inbox(user.app)).toEqual([{ id: expect.any(String), technique }]);
 });
 
 test("the same link is only queued once", async () => {

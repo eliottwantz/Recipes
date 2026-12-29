@@ -26,6 +26,10 @@ enum Storage {
           RecipePhoto.self,
           JournalEntry.self,
           RecipeOriginal.self,
+          Technique.self,
+          TechniqueItem.self,
+          TechniqueSource.self,
+          RecipeTechnique.self,
           startImmediately: startsSync
         )
       #endif
@@ -36,6 +40,7 @@ enum Storage {
         if startsSync {
           try database.write { db in
             try SampleRecipes.insertMissing(in: db)
+            try SampleTechniques.insertMissing(in: db)
             #if !targetEnvironment(simulator)
               try SampleRecipes.sendUnsent(in: db)
             #endif
@@ -229,6 +234,76 @@ enum Storage {
       try #sql(
         """
         ALTER TABLE "cooking_timers" ADD COLUMN "stepTime" INTEGER
+        """
+      ).execute(db)
+    }
+    migrator.registerMigration("Add techniques") { db in
+      try #sql(
+        """
+        CREATE TABLE "techniques" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "topic" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT '',
+          "name" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT '',
+          "summary" TEXT,
+          "appliesTo" TEXT,
+          "tools" TEXT,
+          "keywords" TEXT,
+          "createdAt" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+          "updatedAt" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+        ) STRICT
+        """
+      ).execute(db)
+      try #sql(
+        """
+        CREATE TABLE "technique_items" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "techniqueId" TEXT NOT NULL REFERENCES "techniques"("id") ON DELETE CASCADE,
+          "position" INTEGER NOT NULL ON CONFLICT REPLACE DEFAULT 0,
+          "kind" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT '',
+          "label" TEXT,
+          "text" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT ''
+        ) STRICT
+        """
+      ).execute(db)
+      try #sql(
+        """
+        CREATE INDEX "technique_items_techniqueId" ON "technique_items"("techniqueId", "position")
+        """
+      ).execute(db)
+      try #sql(
+        """
+        CREATE TABLE "technique_sources" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "techniqueId" TEXT NOT NULL REFERENCES "techniques"("id") ON DELETE CASCADE,
+          "url" TEXT,
+          "author" TEXT,
+          "createdAt" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+          "content" TEXT NOT NULL ON CONFLICT REPLACE DEFAULT ''
+        ) STRICT
+        """
+      ).execute(db)
+      try #sql(
+        """
+        CREATE INDEX "technique_sources_techniqueId" ON "technique_sources"("techniqueId", "createdAt")
+        """
+      ).execute(db)
+      try #sql(
+        """
+        CREATE TABLE "recipe_techniques" (
+          "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+          "recipeId" TEXT NOT NULL REFERENCES "recipes"("id") ON DELETE CASCADE,
+          "techniqueId" TEXT NOT NULL REFERENCES "techniques"("id") ON DELETE CASCADE
+        ) STRICT
+        """
+      ).execute(db)
+      try #sql(
+        """
+        CREATE INDEX "recipe_techniques_recipeId" ON "recipe_techniques"("recipeId")
+        """
+      ).execute(db)
+      try #sql(
+        """
+        CREATE INDEX "recipe_techniques_techniqueId" ON "recipe_techniques"("techniqueId")
         """
       ).execute(db)
     }

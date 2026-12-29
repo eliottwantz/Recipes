@@ -43,7 +43,7 @@ async function signIn(request: Request, env: PushEnv): Promise<Response> {
   return Response.json({ token });
 }
 
-async function handleApp(request: Request, env: PushEnv, path: string): Promise<Response> {
+async function handleApp(request: Request, env: PushEnv, { pathname: path, searchParams }: URL): Promise<Response> {
   const route = `${request.method} ${path}`;
   if (route === "POST /v1/sessions") return signIn(request, env);
 
@@ -93,7 +93,7 @@ async function handleApp(request: Request, env: PushEnv, path: string): Promise<
       await env.DB.prepare("DELETE FROM mcp_keys WHERE user_id = ?").bind(userId).run();
       return noContent();
     case "GET /v1/inbox":
-      return Response.json({ items: await listPending(env.DB, userId) });
+      return Response.json({ items: await listPending(env.DB, userId, searchParams.get("include") === "techniques") });
   }
 
   const inboxId = path.match(/^\/v1\/inbox\/([0-9a-f-]{36})$/i)?.[1];
@@ -120,7 +120,8 @@ async function withBoundedBody(request: Request): Promise<Request | null> {
 
 export default {
   async fetch(incoming, env, ctx): Promise<Response> {
-    const { pathname } = new URL(incoming.url);
+    const url = new URL(incoming.url);
+    const { pathname } = url;
     const request = await withBoundedBody(incoming);
     if (!request) return failure(413, "Request too large");
 
@@ -134,7 +135,7 @@ export default {
       }
       return handleMcp(request, env, ctx, key.userId);
     }
-    if (pathname.startsWith("/v1/")) return handleApp(request, env, pathname);
+    if (pathname.startsWith("/v1/")) return handleApp(request, env, url);
     return failure(404, "Not found");
   },
 

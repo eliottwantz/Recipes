@@ -3,7 +3,8 @@ import Foundation
 import SQLiteData
 import UniformTypeIdentifiers
 
-/// Recipes as a schema.org JSON-LD file, with their photos inside it.
+/// Recipes as a schema.org JSON-LD file, with their photos inside it. The library comes with its
+/// techniques.
 struct RecipeExport: Transferable {
   enum Contents {
     case library
@@ -66,21 +67,51 @@ struct RecipeExport: Transferable {
       isFirst = false
       try file.write(contentsOf: encoder.encode(recipe))
     }
-    if case .library = contents { try file.write(contentsOf: Data("\n]\n".utf8)) }
+    if case .library = contents {
+      // After the recipes, so that restoring them can link the two.
+      let techniques = try await database.read { db in
+        try Technique.order { ($0.name, $0.id) }.select(\.id).fetchAll(db).compactMap { id in
+          try TechniqueDetails.Request(id: id).fetch(db).map { details in
+            SchemaTechnique(
+              details,
+              recipeIDs: try RecipeTechnique.where { $0.techniqueId.eq(id) }.order(by: \.id)
+                .select(\.recipeId).fetchAll(db))
+          }
+        }
+      }
+      for technique in techniques {
+        if !isFirst { try file.write(contentsOf: Data(",\n".utf8)) }
+        isFirst = false
+        try file.write(contentsOf: encoder.encode(technique))
+      }
+      try file.write(contentsOf: Data("\n]\n".utf8))
+    }
     return url
   }
 }
 
 enum RecipeBackup {
-  /// Adds the recipes of a file that aren't in the library yet.
+  struct Added: Equatable, Sendable {
+    var recipes = 0
+    var techniques = 0
+  }
+
+  /// Adds the recipes and techniques of a file that aren't in the library yet.
   /// - Returns: How many were added.
   @concurrent
-  static func restore(from url: URL, into database: any DatabaseWriter) async throws -> Int {
+  static func restore(from url: URL, into database: any DatabaseWriter) async throws -> Added {
     let data = try Data(contentsOf: url, options: .mappedIfSafe)
     var found = false
-    var added = 0
+    var added = Added()
     for part in parts(of: data) {
       for json in (try? JSONDecoder().decode(JSONValue.self, from: part))?.elements ?? [] {
+        if SchemaTechnique.isTechnique(json) {
+          let source = SchemaTechnique(json)
+          guard source.name != nil else { continue }
+          found = true
+          if try await database.write({ try restore(source, in: $0) }) { added.techniques += 1 }
+          continue
+        }
         let source = SchemaRecipe(json)
         guard source.name != nil else { continue }
         found = true
@@ -103,11 +134,21 @@ enum RecipeBackup {
             }.execute(db)
           }
         }
-        added += 1
+        added.recipes += 1
       }
     }
     guard found else { throw RestoreError.noRecipes }
     return added
+  }
+
+  private static func restore(_ source: SchemaTechnique, in db: Database) throws -> Bool {
+    let details = TechniqueDetails(source)
+    guard try Technique.find(details.id).fetchCount(db) == 0 else { return false }
+    try details.add(to: db)
+    for id in source.recipeIDs where try Recipe.find(id).fetchCount(db) > 0 {
+      try RecipeTechnique.link(id, details.id, in: db)
+    }
+    return true
   }
 
   /// The app writes one recipe per line, so its own files can be read without decoding every

@@ -19,6 +19,9 @@ struct ContentView: View {
       Tab("Library", systemImage: "book.pages", value: .library) {
         LibraryScreen()
       }
+      Tab("Techniques", systemImage: "lightbulb", value: .techniques) {
+        TechniquesScreen()
+      }
       Tab("Cook with…", systemImage: "basket", value: .cookWith) {
         IngredientFinderScreen()
       }

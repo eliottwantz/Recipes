@@ -6,7 +6,7 @@
 import Dependencies
 import Foundation
 
-/// Client for the Worker in `worker/`, which holds recipes sent by Muse until the app saves them.
+/// Client for the Worker in `worker/`, which holds what Muse sent until the app saves it.
 struct RecipesAPI: Sendable {
   enum APIError: LocalizedError {
     case notConfigured
@@ -28,8 +28,28 @@ struct RecipesAPI: Sendable {
   }
 
   struct InboxItem: Decodable {
+    enum Content {
+      case recipe(SchemaRecipe)
+      case technique(SchemaTechnique)
+    }
+
     let id: UUID
-    let recipe: SchemaRecipe
+    let content: Content
+
+    private enum CodingKeys: CodingKey {
+      case id, recipe, technique
+    }
+
+    init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      id = try container.decode(UUID.self, forKey: .id)
+      content =
+        if let technique = try container.decodeIfPresent(SchemaTechnique.self, forKey: .technique) {
+          .technique(technique)
+        } else {
+          .recipe(try container.decode(SchemaRecipe.self, forKey: .recipe))
+        }
+    }
   }
 
   var token: String?
@@ -66,7 +86,9 @@ struct RecipesAPI: Sendable {
   }
 
   func inbox() async throws -> [InboxItem] {
-    let response = try await send("GET", "v1/inbox")
+    // Versions of the app that can't read techniques don't ask for them.
+    let response = try await send(
+      "GET", "v1/inbox", query: [URLQueryItem(name: "include", value: "techniques")])
     return try JSONDecoder().decode([String: [InboxItem]].self, from: response)["items"] ?? []
   }
 
@@ -75,13 +97,14 @@ struct RecipesAPI: Sendable {
   }
 
   @discardableResult
-  private func send(_ method: String, _ path: String, body: [String: String]? = nil) async throws
-    -> Data
-  {
+  private func send(
+    _ method: String, _ path: String, query: [URLQueryItem] = [], body: [String: String]? = nil
+  ) async throws -> Data {
     guard let baseURL = Constants.apiURL else { throw APIError.notConfigured }
     @Dependency(\.urlSession) var session
 
-    var request = URLRequest(url: baseURL.appending(path: path), timeoutInterval: 20)
+    var request = URLRequest(
+      url: baseURL.appending(path: path).appending(queryItems: query), timeoutInterval: 20)
     request.httpMethod = method
     if let token {
       request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

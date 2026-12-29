@@ -36,8 +36,8 @@ struct RecipeBackupTests {
     let original = try sampleLibrary()
     let file = try await RecipeExport(contents: .library).write(from: original)
     let copy = try Storage.openDatabase()
-    #expect(try await RecipeBackup.restore(from: file, into: copy) == 2)
-    #expect(try await RecipeBackup.restore(from: file, into: copy) == 0)
+    #expect(try await RecipeBackup.restore(from: file, into: copy).recipes == 2)
+    #expect(try await RecipeBackup.restore(from: file, into: copy).recipes == 0)
 
     let request = RecipeDetails.Request(id: SampleRecipes.risotto.id)
     let before = try #require(try await original.read { try request.fetch($0) })
@@ -55,6 +55,36 @@ struct RecipeBackupTests {
     #expect(journal.map(\.cookedAt) == [Date(timeIntervalSince1970: 1_700_000_000)])
     #expect(journal.allSatisfy { !$0.photoData.isEmpty && !$0.thumbnailData.isEmpty })
     #expect(abs(after.recipe.createdAt.timeIntervalSince(before.recipe.createdAt)) < 1)
+  }
+
+  @Test func restoresTechniquesWithTheirSourcesAndLinks() async throws {
+    let original = try sampleLibrary()
+    let other = SchemaTechnique(
+      topic: SampleTechniques.mushrooms.topic, name: "Mushrooms", steps: ["Add water first."],
+      mistakes: ["Using a cold pan"], url: "https://example.com/other")
+    try await original.write { db in
+      try SampleTechniques.insertMissing(in: db)
+      try TechniqueDetails(other).add(to: db)
+    }
+    let file = try await RecipeExport(contents: .library).write(from: original)
+    let copy = try Storage.openDatabase()
+    #expect(
+      try await RecipeBackup.restore(from: file, into: copy) == .init(recipes: 2, techniques: 1))
+    #expect(
+      try await RecipeBackup.restore(from: file, into: copy) == .init(recipes: 0, techniques: 0))
+
+    let id = TechniqueDetails(SampleTechniques.mushrooms).id
+    let before = try #require(try await original.read { try TechniqueDetails.Request(id: id).fetch($0) })
+    let after = try #require(try await copy.read { try TechniqueDetails.Request(id: id).fetch($0) })
+    for kind in [TechniqueItem.Kind.step, .mistake, .parameter] {
+      #expect(after.items(kind).map(\.id) == before.items(kind).map(\.id))
+      #expect(after.items(kind).map(\.text) == before.items(kind).map(\.text))
+    }
+    #expect(after.sources.map(\.id) == before.sources.map(\.id))
+    #expect(after.sources.map(\.content) == before.sources.map(\.content))
+    #expect(after.technique.appliesTo == before.technique.appliesTo)
+    let links = try await copy.read { try RecipeTechnique.fetchAll($0) }
+    #expect(links.map(\.recipeId) == [SampleRecipes.risotto.id])
   }
 
   @Test func exportsOneRecipeWithoutNotes() async throws {
@@ -75,7 +105,7 @@ struct RecipeBackupTests {
     try Data("[\n  {\n    \"name\": \"Soup\"\n  },\n  {\n    \"name\": \"Stew\"\n  }\n]".utf8)
       .write(to: file)
     let database = try Storage.openDatabase()
-    #expect(try await RecipeBackup.restore(from: file, into: database) == 2)
+    #expect(try await RecipeBackup.restore(from: file, into: database).recipes == 2)
   }
 
   @Test func refusesFilesWithoutRecipes() async throws {

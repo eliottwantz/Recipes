@@ -84,15 +84,7 @@ struct LibraryScreen: View {
           errorMessage = error.localizedDescription
         }
       }
-      .navigationDestination(for: AppRouter.Route.self) { route in
-        switch route {
-        case .recipe(let id):
-          RecipeDetailScreen(recipeId: id)
-            // A link can replace the recipe that's open. The new one starts with its own amounts.
-            .id(id)
-        case .meal: MealPlanScreen()
-        }
-      }
+      .routeDestinations()
       .toolbar { toolbar }
       .addFromLink(isPresented: $appRouter.showsLinkPrompt)
       .onChange(of: recipes.count, initial: true) { CookWithTip.recipeCount = recipes.count }
@@ -341,6 +333,22 @@ struct LibraryScreen: View {
         if let details { AppRouter.shared.destination = .editRecipe(details) }
       } catch {
         errorMessage = error.localizedDescription
+      }
+    }
+  }
+}
+
+extension View {
+  /// The pages that the library and the techniques open, which link to each other.
+  func routeDestinations() -> some View {
+    navigationDestination(for: AppRouter.Route.self) { route in
+      switch route {
+      case .recipe(let id):
+        RecipeDetailScreen(recipeId: id)
+          // A link can replace the recipe that's open. The new one starts with its own amounts.
+          .id(id)
+      case .technique(let id): TechniqueDetailScreen(techniqueId: id).id(id)
+      case .meal: MealPlanScreen()
       }
     }
   }

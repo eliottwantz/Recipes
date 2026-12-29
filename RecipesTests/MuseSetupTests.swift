@@ -29,6 +29,30 @@ struct MuseSetupTests {
     #expect(prompt.contains("Use \(units)"))
   }
 
+  @Test(arguments: ["French", "English"])
+  func techniquesAreInFrenchAndMetricWhateverTheIPhone(language: String) {
+    let prompt = MuseSetup.prompt(
+      server: URL(string: "https://recipes.develiott.com")!, language: language,
+      measurementSystem: .us)
+
+    #expect(prompt.contains("Write the recipe in \(language)"))
+    #expect(prompt.contains("Write techniques in French"))
+    #expect(prompt.contains("Use only metric units (g, kg, ml, l, cm, °C) in techniques"))
+  }
+
+  @Test func classifiesBeforeExtracting() throws {
+    let prompt = MuseSetup.prompt(server: URL(string: "https://recipes.develiott.com")!)
+
+    let classification = try #require(prompt.range(of: "Classification"))
+    let extraction = try #require(prompt.range(of: "Extraction:"))
+    #expect(classification.lowerBound < extraction.lowerBound)
+    for kind in ["- Recipe:", "- Technique:", "- Hybrid:"] { #expect(prompt.contains(kind)) }
+    #expect(prompt.contains("two tools, `create_recipe` and `create_technique`"))
+    // The examples have to be topics the server accepts.
+    #expect("cuire-saumon-poele".slug == "cuire-saumon-poele")
+    #expect("monter-blanc-oeuf".slug == "monter-blanc-oeuf")
+  }
+
   @Test func asksMuseForTheChatID() {
     let prompt = MuseSetup.prompt(server: URL(string: "https://recipes.develiott.com")!, language: "French")
 

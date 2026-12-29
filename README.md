@@ -1,6 +1,6 @@
 # Recipes
 
-An iOS app for collecting and cooking recipes, synced with iCloud. Muse extracts recipes and sends them to the app through the Cloudflare Worker in [worker](worker/README.md).
+An iOS app for collecting and cooking recipes, synced with iCloud. Muse extracts recipes and cooking techniques and sends them to the app through the Cloudflare Worker in [worker](worker/README.md).
 
 [mise](https://mise.jdx.dev) installs the tools and runs everything below. Run `mise run setup` once, and `mise tasks` to list the tasks.
 
@@ -37,7 +37,7 @@ The tables are in the Production iCloud schema, so they can only grow. Fields ca
 A new table or column has to reach the Production iCloud schema before the release that uses it:
 
 1. Run Recipes Dev on an iPhone and save a record that uses the change. That adds it to the Development schema.
-2. `mise run cloudkit:pull`, then review and commit `Configuration/CloudKit.ckdb`.
+2. `mise run cloudkit:pull`, then review and commit `Configuration/CloudKit.ckdb`. When the change was already written in the file by hand, the pull should leave it as it is.
 3. Deploy the schema to Production in the [CloudKit Console](https://icloud.developer.apple.com). This can't be undone.
 
 `mise run test` fails while the file is missing a synced table or column, and releases stop if Production doesn't match the file. If a new table stays on the device, add it to `localTables` in `RecipesTests/CloudSchemaTests.swift`.

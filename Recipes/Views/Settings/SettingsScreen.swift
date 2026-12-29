@@ -24,7 +24,7 @@ struct SettingsScreen: View {
   @State private var isWorking = false
   @State private var errorMessage: String?
   @State private var showsFileImporter = false
-  @State private var importedCount: Int?
+  @State private var added: RecipeBackup.Added?
   @Dependency(\.defaultDatabase) private var database
 
   var body: some View {
@@ -131,8 +131,11 @@ struct SettingsScreen: View {
     } header: {
       Text("Library")
     } footer: {
-      if let importedCount {
-        Text("\(importedCount) recipes added.")
+      if let added {
+        VStack(alignment: .leading) {
+          Text("\(added.recipes) recipes added.")
+          if added.techniques > 0 { Text("\(added.techniques) techniques added.") }
+        }
       } else {
         Text("Exports use the schema.org recipe format, which other apps can read.")
       }
@@ -156,7 +159,7 @@ struct SettingsScreen: View {
       let url = try result.get()
       let isScoped = url.startAccessingSecurityScopedResource()
       defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-      importedCount = try await RecipeBackup.restore(from: url, into: database)
+      added = try await RecipeBackup.restore(from: url, into: database)
     }
   }
 

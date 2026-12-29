@@ -299,6 +299,46 @@
         }
       }
     },
+    "%lld techniques added." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld technique added."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld techniques added."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld technique ajoutée."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld techniques ajoutées."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "+%lld" : {
       "localizations" : {
         "fr" : {
@@ -345,6 +385,174 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "4 tranches de pain"
+          }
+        }
+      }
+    },
+    "Avoid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À éviter"
+          }
+        }
+      }
+    },
+    "Key points" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points clés"
+          }
+        }
+      }
+    },
+    "Link recipes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lier des recettes"
+          }
+        }
+      }
+    },
+    "Link techniques" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lier des techniques"
+          }
+        }
+      }
+    },
+    "Link the techniques that help with this recipe." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liez les techniques utiles pour cette recette."
+          }
+        }
+      }
+    },
+    "New technique" : {
+      "comment" : "Title of the notification sent by the server (title-loc-key).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New technique"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle technique"
+          }
+        }
+      }
+    },
+    "No techniques yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune technique pour l’instant"
+          }
+        }
+      }
+    },
+    "See its own steps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir ses propres étapes"
+          }
+        }
+      }
+    },
+    "Send Muse a video that shows how to do something well, such as crisping salmon skin. It ends up here, apart from your recipes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyez à Muse une vidéo qui montre comment réussir un geste, comme rendre croustillante la peau du saumon. Elle arrive ici, à part de vos recettes."
+          }
+        }
+      }
+    },
+    "Sources" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sources"
+          }
+        }
+      }
+    },
+    "Suggested for: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggérée pour : %@"
+          }
+        }
+      }
+    },
+    "Technique not found" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Technique introuvable"
+          }
+        }
+      }
+    },
+    "Technique: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Technique : %@"
+          }
+        }
+      }
+    },
+    "Techniques" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Techniques"
+          }
+        }
+      }
+    },
+    "Techniques, ingredients, tools" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Techniques, ingrédients, ustensiles"
+          }
+        }
+      }
+    },
+    "Tools" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ustensiles"
           }
         }
       }

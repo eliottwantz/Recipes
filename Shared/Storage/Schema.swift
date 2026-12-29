@@ -80,6 +80,63 @@ struct RecipeOriginal: Identifiable, Hashable, Sendable {
   var content = ""
 }
 
+/// How to do something well, whatever the recipe. Has no ingredients or servings.
+@Table("techniques")
+struct Technique: Identifiable, Hashable, Sendable {
+  /// Derives from the topic: see `Technique.id(forTopic:)`.
+  let id: UUID
+  /// A slug such as "cuire-saumon-poele". Everything on the same topic is merged.
+  var topic = ""
+  /// The outcome, such as "Crisp-skinned salmon".
+  var name = ""
+  /// The principle behind it.
+  var summary: String?
+  /// The ingredients and dishes it's for. Separated by commas, like the tools and keywords.
+  var appliesTo: String?
+  var tools: String?
+  var keywords: String?
+  var createdAt: Date = .now
+  var updatedAt: Date = .now
+}
+
+/// A step, a mistake to avoid or a parameter of a technique.
+@Table("technique_items")
+struct TechniqueItem: Identifiable, Hashable, Sendable {
+  enum Kind: String {
+    case step, mistake, parameter
+  }
+
+  let id: UUID
+  var techniqueId: Technique.ID
+  var position = 0
+  /// A `Kind`. A text, so that one from a newer version doesn't fail the query.
+  var kind = ""
+  /// What a parameter is about, such as "Core temperature".
+  var label: String?
+  var text = ""
+}
+
+/// A video or page that teaches a technique.
+@Table("technique_sources")
+struct TechniqueSource: Identifiable, Hashable, Sendable {
+  let id: UUID
+  var techniqueId: Technique.ID
+  var url: String?
+  var author: String?
+  var createdAt: Date = .now
+  /// All that this source said, as a schema.org HowTo in JSON, since merging only keeps the steps
+  /// of the first one.
+  var content = ""
+}
+
+/// Links a recipe and a technique it uses.
+@Table("recipe_techniques")
+struct RecipeTechnique: Identifiable, Hashable, Sendable {
+  let id: UUID
+  var recipeId: Recipe.ID
+  var techniqueId: Technique.ID
+}
+
 // MARK: - Only on this device
 
 /// A running timer. Alarms belong to one device, so these are never synced.
@@ -154,13 +211,13 @@ extension JournalEntry {
 }
 
 extension Recipe {
-  var websiteURL: URL? {
-    website.flatMap(URL.init(string:)).flatMap {
-      ["http", "https"].contains($0.scheme?.lowercased()) ? $0 : nil
-    }
-  }
+  var websiteURL: URL? { website.flatMap(URL.init(webPage:)) }
 
   var totalTimeMinutes: Int { prepTimeMinutes + cookTimeMinutes }
+}
+
+extension TechniqueSource {
+  var websiteURL: URL? { url.flatMap(URL.init(webPage:)) }
 }
 
 extension Recipe {

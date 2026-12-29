@@ -1,16 +1,37 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import { type CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { z } from "zod";
-import { enqueue } from "./inbox.ts";
-import { notifyNewRecipe, type PushEnv } from "./push.ts";
+import { enqueue, type InboxItem } from "./inbox.ts";
+import { notifyNewItem, type PushEnv } from "./push.ts";
 import { recipeSchema } from "./recipe.ts";
+import { techniqueSchema } from "./technique.ts";
 
-/** Serves one request for an already authenticated user. The only tool is write-only:
- * a Muse key can add recipes but never read anything back. */
+const outputSchema = z.object({ id: z.string(), status: z.enum(["queued", "already_queued"]) });
+const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+/** Serves one request for an already authenticated user. The tools are write-only:
+ * a Muse key can add recipes and techniques but never read anything back. */
 export function handleMcp(request: Request, env: PushEnv, ctx: ExecutionContext, userId: string) {
+  async function add(item: InboxItem): Promise<CallToolResult> {
+    const result = await enqueue(env.DB, userId, item);
+    if (result.status === "full") {
+      return {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: "The inbox is full. Ask the user to open the Recipes app so it can import what is waiting, then try again.",
+          },
+        ],
+      };
+    }
+    if (result.status === "queued") ctx.waitUntil(notifyNewItem(env, userId, result.id, item));
+    return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+  }
+
   const handler = createMcpHandler(
     () => {
-      const server = new McpServer({ name: "recipes", version: "1.0.0" });
+      const server = new McpServer({ name: "recipes", version: "1.1.0" });
       server.registerTool(
         "create_recipe",
         {
@@ -19,27 +40,24 @@ export function handleMcp(request: Request, env: PushEnv, ctx: ExecutionContext,
             "Adds a recipe to the user's Recipes app. Takes a schema.org Recipe. " +
             "Never invent quantities, times or servings: leave out what the source does not state.",
           inputSchema: recipeSchema,
-          outputSchema: z.object({ id: z.string(), status: z.enum(["queued", "already_queued"]) }),
-          annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+          outputSchema,
+          annotations,
         },
-        async (recipe) => {
-          const result = await enqueue(env.DB, userId, recipe);
-          if (result.status === "full") {
-            return {
-              isError: true,
-              content: [
-                {
-                  type: "text",
-                  text: "The inbox is full. Ask the user to open the Recipes app so it can import the waiting recipes, then try again.",
-                },
-              ],
-            };
-          }
-          if (result.status === "queued") {
-            ctx.waitUntil(notifyNewRecipe(env, userId, result.id, recipe.name));
-          }
-          return { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] };
+        (recipe) => add({ kind: "recipe", content: recipe }),
+      );
+      server.registerTool(
+        "create_technique",
+        {
+          title: "Create technique",
+          description:
+            "Adds a cooking technique to the user's Recipes app: how to do something well, whatever the recipe. " +
+            "Takes a schema.org HowTo. Use create_recipe for a dish with its ingredients. " +
+            "Never invent temperatures, times or quantities: leave out what the source does not state.",
+          inputSchema: techniqueSchema,
+          outputSchema,
+          annotations,
         },
+        (technique) => add({ kind: "technique", content: technique }),
       );
       return server;
     },

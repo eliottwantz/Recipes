@@ -1,4 +1,5 @@
 import { importPKCS8, SignJWT } from "jose";
+import type { InboxItem, Kind } from "./inbox.ts";
 
 export interface PushEnv {
   DB: D1Database;
@@ -16,6 +17,9 @@ const HOSTS = {
   production: "https://api.push.apple.com",
 };
 
+/** Translated by the app, which has these in its string catalog. */
+const TITLES: Record<Kind, string> = { recipe: "New recipe", technique: "New technique" };
+
 async function providerToken(env: PushEnv): Promise<string> {
   // Apple rejects tokens older than an hour and throttles ones that change more than
   // every 20 minutes, so every isolate uses the same half-hour issue time.
@@ -28,9 +32,9 @@ async function providerToken(env: PushEnv): Promise<string> {
     .sign(key);
 }
 
-/** Tells all of a user's devices that a recipe is waiting. Failures are logged, never thrown:
+/** Tells all of a user's devices that something is waiting. Failures are logged, never thrown:
  * the app also checks its inbox whenever it opens. */
-export async function notifyNewRecipe(env: PushEnv, userId: string, inboxId: string, name: string) {
+export async function notifyNewItem(env: PushEnv, userId: string, inboxId: string, { kind, content }: InboxItem) {
   try {
     const { results: devices } = await env.DB.prepare("SELECT token, environment FROM devices WHERE user_id = ?")
       .bind(userId)
@@ -40,7 +44,7 @@ export async function notifyNewRecipe(env: PushEnv, userId: string, inboxId: str
     const jwt = await providerToken(env);
     const body = JSON.stringify({
       aps: {
-        alert: { "title-loc-key": "New recipe", body: name },
+        alert: { "title-loc-key": TITLES[kind], body: content.name },
         sound: "default",
         "thread-id": "recipes",
         "content-available": 1,

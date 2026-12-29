@@ -12,6 +12,8 @@ Read [README.md](README.md) first. It covers the environments, releasing and the
   - `RecipesTests`: the tests.
 - `Shared/` holds code used by the app and the share extension. The widget only gets a few files from it, listed as membership exceptions in the project.
 - The Cloudflare Worker that receives recipes from Muse is in `worker/`. See [worker/README.md](worker/README.md).
+- Techniques (`Technique`, `Views/Technique/`) are how to do something well, without ingredients or servings, so they're never `Recipe`s. A technique's ID derives from its topic slug, and importing another video on the same topic merges it: see `TechniqueDetails.add(to:)`. It never changes what's already there.
+- `MuseSetup.swift` is the prompt that sets Muse up. Its fields and rules have to match the Worker's `recipe.ts` and `technique.ts`. Users only get a new version by sending it to Muse again.
 - Planned features are in [TODO.md](TODO.md). Remove one from it when it's built.
 - Use `mise run build`, `mise run test` and `mise run check`. `mise tasks` lists the rest.
 

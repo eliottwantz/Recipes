@@ -99,6 +99,7 @@ struct RecipeDetailView: View {
       }
       // The practice recipe isn't in the database, so nothing can be added to it.
       if tutorial == nil {
+        RecipeTechniquesSection(recipeId: recipe.id)
         JournalSection(recipeId: recipe.id)
         PhotosSection(recipeDetails: recipeDetails)
       }
@@ -116,18 +117,7 @@ struct RecipeDetailView: View {
 
   /// Categories, cuisine and keywords: useful for searching, so they come last.
   private var tagList: some View {
-    DetailSection("Tags") {
-      FlowLayout(spacing: 6) {
-        ForEach(tags, id: \.self) { tag in
-          Text(verbatim: tag)
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Color.cardBackground, in: .capsule)
-        }
-      }
-    }
+    DetailSection("Tags") { TagList(tags: tags) }
   }
 
   private var startButton: some View {
@@ -165,15 +155,7 @@ struct RecipeDetailView: View {
           Label(author, systemImage: "person")
         }
         if let url = recipe.websiteURL {
-          Link(destination: url) {
-            HStack {
-              Label(url.host() ?? url.absoluteString, systemImage: "safari")
-                .lineLimit(1)
-              Spacer()
-              Image(systemName: "arrow.up.right")
-                .font(.caption)
-            }
-          }
+          SourceLink(url: url)
         }
       }
       .detailCard()
@@ -269,12 +251,7 @@ private struct StepsSection: View {
             .accessibilityAddTraits(.isHeader)
         }
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-          Text("\(index + 1)")
-            .font(.subheadline.weight(.bold).monospacedDigit())
-            .foregroundStyle(Color.accentForeground)
-            .frame(minWidth: 26, minHeight: 26)
-            .background(.tint, in: .circle)
-            .accessibilityLabel("Step \(index + 1)")
+          StepNumber(index + 1)
           StepText(
             text: texts[index].shownInRecipe(fahrenheitFirst: fahrenheitFirst, metric: showsMetric))
         }
@@ -284,7 +261,56 @@ private struct StepsSection: View {
   }
 }
 
-// MARK: - Shared by the sections
+// MARK: - Shared by the sections, and with techniques
+
+struct TagList: View {
+  let tags: [String]
+
+  var body: some View {
+    FlowLayout(spacing: 6) {
+      ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in
+        Text(verbatim: tag)
+          .font(.footnote.weight(.medium))
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 10)
+          .padding(.vertical, 5)
+          .background(Color.cardBackground, in: .capsule)
+      }
+    }
+  }
+}
+
+/// Opens the page something came from.
+struct SourceLink: View {
+  let url: URL
+
+  var body: some View {
+    Link(destination: url) {
+      HStack {
+        Label(url.host() ?? url.absoluteString, systemImage: "safari")
+          .lineLimit(1)
+        Spacer()
+        Image(systemName: "arrow.up.right")
+          .font(.caption)
+      }
+    }
+  }
+}
+
+struct StepNumber: View {
+  let number: Int
+
+  init(_ number: Int) { self.number = number }
+
+  var body: some View {
+    Text("\(number)")
+      .font(.subheadline.weight(.bold).monospacedDigit())
+      .foregroundStyle(Color.accentForeground)
+      .frame(minWidth: 26, minHeight: 26)
+      .background(.tint, in: .circle)
+      .accessibilityLabel("Step \(number)")
+  }
+}
 
 struct DetailSection<Content: View, Actions: View>: View {
   private let title: LocalizedStringKey

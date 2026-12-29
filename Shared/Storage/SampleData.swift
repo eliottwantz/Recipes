@@ -7,7 +7,10 @@
     static func makeSharedContext() throws {
       try prepareDependencies {
         let database = try Storage.openDatabase()
-        try database.write { try SampleRecipes.insert(in: $0) }
+        try database.write { db in
+          try SampleRecipes.insert(in: db)
+          try SampleTechniques.insertMissing(in: db)
+        }
         $0.defaultDatabase = database
       }
     }

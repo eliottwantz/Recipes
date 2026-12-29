@@ -14,16 +14,20 @@ final class AppRouter {
   static let shared = AppRouter()
 
   enum Tab: Hashable {
-    case library, cookWith
+    case library, techniques, cookWith
   }
 
   var tab = Tab.library
   /// The library's navigation. Links from notifications and timers open recipes there.
   var path: [Route] = []
 
+  /// The navigation of the techniques tab.
+  var techniquePath: [Route] = []
+
   /// Its own type, because a list treats links to the type of its selection as selecting a row.
   enum Route: Hashable {
     case recipe(Recipe.ID)
+    case technique(Technique.ID)
     /// The meal being cooked, see `MealPlanner`.
     case meal
   }
@@ -97,6 +101,13 @@ final class AppRouter {
     if let step = cookingStep {
       openCookingScreen(for: recipeId, step: step)
     }
+  }
+
+  func navigateToTechnique(_ id: Technique.ID) {
+    tutorial = nil
+    destination = nil
+    tab = .techniques
+    techniquePath = [.technique(id)]
   }
 
   func openMeal() {

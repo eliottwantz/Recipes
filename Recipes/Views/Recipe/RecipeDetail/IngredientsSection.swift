@@ -1,3 +1,4 @@
+import SQLiteData
 import SwiftUI
 
 /// The ingredient list, with a stepper to change the servings and a button to copy it.
@@ -13,6 +14,14 @@ struct IngredientsSection: View {
   @State private var scaledIngredient: RecipeIngredient?
   @State private var showsPanSize = false
   @Environment(Tutorial.self) private var tutorial: Tutorial?
+  @Fetch private var techniques: RecipeTechniques
+
+  init(recipeDetails: RecipeDetails, scaleFactor: Binding<Double>) {
+    self.recipeDetails = recipeDetails
+    _scaleFactor = scaleFactor
+    _techniques = Fetch(
+      wrappedValue: RecipeTechniques(), RecipeTechniques.Request(recipeId: recipeDetails.id))
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -53,7 +62,12 @@ struct IngredientsSection: View {
           if ingredient.id != recipeDetails.ingredients.first?.id {
             Divider()
           }
-          row(ingredient)
+          HStack(spacing: 8) {
+            row(ingredient)
+            if tutorial == nil, let technique = techniques.byIngredient[ingredient.id] {
+              TechniqueButton(technique: technique)
+            }
+          }
         }
       }
       .padding(.horizontal, 16)

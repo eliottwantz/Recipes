@@ -1,10 +1,12 @@
 # Recipes inbox
 
-Receives recipes from Muse over MCP and holds them until the app has saved them.
+Receives recipes and techniques from Muse over MCP and holds them until the app has saved them.
 It never stores the library: an item is deleted once imported, or after 30 days.
 
-- `POST /mcp`: MCP server with one write-only tool, `create_recipe`. Uses the Muse key created in the app's settings.
-- `/v1/*`: used by the app, with a session obtained through Sign in with Apple.
+- `POST /mcp`: MCP server with two write-only tools, `create_recipe` and `create_technique`. Uses the Muse key created in the app's settings.
+- `/v1/*`: used by the app, with a session obtained through Sign in with Apple. `GET /v1/inbox` only lists techniques with `?include=techniques`, because versions of the app from before them can't read any item once there's one.
+
+A link is only queued once as a recipe, and once per topic as a technique, so a video that has both gives two items. The app links them, and merges techniques on the same topic.
 
 ## Environments
 
@@ -20,4 +22,4 @@ Both belong to the same Worker: development is its Preview named `dev`. Each has
 - `mise run worker:deploy dev` (or `prod`) tests, applies new migrations and deploys
 - `mise run worker:deploy prod --apns-key <AuthKey_….p8>` also replaces that environment's push key
 
-Expired recipes are cleaned up by a daily cron, which only production runs because Previews don't support cron.
+Expired items are cleaned up by a daily cron, which only production runs because Previews don't support cron.
