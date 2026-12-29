@@ -15,10 +15,11 @@ export type EnqueueResult =
 const TYPES = { recipe: "Recipe", technique: "HowTo" } as const;
 
 /** Tells what was already sent. A link can hold a recipe and several techniques, so a technique
- * only counts as sent for the same topic. */
+ * only counts as sent for the same topic. Without a link, as from a photo, only the same content
+ * does: another photo on that topic is another source. */
 function sourceKey(item: InboxItem): string | null {
   if (item.kind === "recipe") return item.content.url ?? null;
-  return JSON.stringify(["technique", item.content.topic, item.content.url ?? null]);
+  return JSON.stringify(["technique", item.content.topic, item.content.url ?? item.content]);
 }
 
 export async function enqueue(db: D1Database, userId: string, item: InboxItem): Promise<EnqueueResult> {

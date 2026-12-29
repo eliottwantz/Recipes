@@ -80,7 +80,7 @@ struct TechniqueDetailScreen: View {
         DetailSection("Sources") {
           VStack(alignment: .leading, spacing: 12) {
             ForEach(sources(details)) { source in
-              if source.id != details.sources.first?.id { Divider() }
+              if source.id != sources(details).first?.id { Divider() }
               // Its steps aren't on this page, unlike those of the first source.
               TechniqueSourceRow(
                 source: source,
@@ -103,8 +103,12 @@ struct TechniqueDetailScreen: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  /// Those with something to show. A photo can have neither a link nor an author, and the steps of
+  /// the first source are already on this page.
   private func sources(_ details: TechniqueDetails) -> [TechniqueSource] {
-    details.sources.filter { $0.author != nil || $0.websiteURL != nil || details.sources.count > 1 }
+    details.sources.filter {
+      $0.author != nil || $0.websiteURL != nil || $0.id != details.sources.first?.id
+    }
   }
 }
 

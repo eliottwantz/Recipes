@@ -170,6 +170,18 @@ test("one link can hold a recipe and several techniques, each queued once", asyn
   expect(await inbox(user.app)).toHaveLength(4);
 });
 
+test("a photo of a technique is queued without a link or an author", async () => {
+  const user = await signIn();
+  const { url, ...photo } = { ...technique, topic: "abaisser-tailler-pate", appliesTo: ["pâte"] };
+  // Another sheet on the same technique is another source, but resending the same one isn't.
+  const other = { ...photo, steps: ["Farinez le plan de travail."] };
+  const statuses = [await teach(user.mcp, photo), await teach(user.mcp, other), await teach(user.mcp, photo)].map(
+    (response) => response.result.structuredContent.status,
+  );
+  expect(statuses).toEqual(["queued", "queued", "already_queued"]);
+  expect((await inbox(user.app)).map((item: any) => item.technique)).toEqual([photo, other]);
+});
+
 test("invalid techniques are refused with an explanation", async () => {
   const user = await signIn();
   const message = JSON.stringify(await teach(user.mcp, { ...technique, topic: "Cuire le saumon à la poêle", steps: [] }));

@@ -41,7 +41,7 @@ export const techniqueSchema = z.object({
     .optional()
     .describe('Ingredients or dishes it works for, such as "saumon". The app suggests it for recipes that use them.'),
   tool: list.describe('Equipment the source uses, such as "Poêle en inox"'),
-  url: httpUrl.optional().describe("Link the technique came from. Always include it when there is one."),
+  url: httpUrl.optional().describe("Link the technique came from. Always include it when there is one. Omit it for a photo."),
   author: author.optional(),
   keywords: list.describe("Tags, separated by commas"),
 });

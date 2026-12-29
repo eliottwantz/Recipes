@@ -70,7 +70,7 @@ export const recipeSchema = z.object({
     .array(z.union([step, section, text]))
     .min(1, "At least one instruction is required")
     .max(200)
-    .describe("Steps in order. Use a HowToSection for each named part, only if the source has them."),
+    .describe("Steps in order. Use a HowToSection for each named part, only if the source has them, or for a technique sheet that came with the recipe."),
   recipeYield: z
     .union([z.string().max(100), z.number()])
     .optional()

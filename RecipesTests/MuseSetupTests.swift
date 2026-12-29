@@ -53,6 +53,23 @@ struct MuseSetupTests {
     #expect("monter-blanc-oeuf".slug == "monter-blanc-oeuf")
   }
 
+  /// A sheet is only a technique of its own when it doesn't come with its recipe.
+  @Test func tellsWhereATechniqueSheetGoes() {
+    let prompt = MuseSetup.prompt(server: URL(string: "https://recipes.develiott.com")!)
+
+    for rule in [
+      "Classify each source, including each photo in a batch",
+      // The sheet alone: one technique, without a made-up link or author.
+      "Sent on its own, it's a technique: send it with `create_technique`",
+      "A technique from a photo has no `url`: leave it out",
+      "include `author` only when it's printed on the sheet",
+      // The sheet with its recipe: a section, and no technique.
+      "fold it into that recipe as a named section",
+      "don't send it as a technique too",
+      "treat it as sent on its own and say so in your reply",
+    ] { #expect(prompt.contains(rule)) }
+  }
+
   @Test func asksMuseForTheChatID() {
     let prompt = MuseSetup.prompt(server: URL(string: "https://recipes.develiott.com")!, language: "French")
 

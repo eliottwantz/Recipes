@@ -79,6 +79,7 @@ extension TechniqueDetails {
           id: Self.sourceID(id, $0.url, $0.content), techniqueId: id, url: $0.url,
           author: $0.author, createdAt: $0.date, content: $0.content)
       }
+      .keepingOrder()
     }
   }
 
@@ -99,7 +100,9 @@ extension TechniqueDetails {
     }
     let newSources = sources.filter { new in !old.sources.contains { $0.id == new.id } }
     guard !newSources.isEmpty else { return false }
-    for source in newSources { try TechniqueSource.insert { source }.execute(db) }
+    for source in newSources.keepingOrder(after: old.sources.last) {
+      try TechniqueSource.insert { source }.execute(db)
+    }
 
     // Two methods mixed together would be neither: the other steps stay with their source.
     let hasSteps = !old.items(.step).isEmpty
@@ -124,6 +127,20 @@ extension TechniqueDetails {
     merged.updatedAt = .now
     try Technique.upsert { merged }.execute(db)
     return true
+  }
+}
+
+extension [TechniqueSource] {
+  /// Sources are sorted by date, and the first is the one the technique's steps come from. Dates
+  /// that are the same, or lose their precision once saved, would change which one that is.
+  fileprivate func keepingOrder(after last: TechniqueSource? = nil) -> Self {
+    var earliest = last.map { $0.createdAt + 0.01 } ?? .distantPast
+    return map {
+      var source = $0
+      source.createdAt = Swift.max(source.createdAt, earliest)
+      earliest = source.createdAt + 0.01
+      return source
+    }
   }
 }
 

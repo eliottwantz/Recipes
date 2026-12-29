@@ -117,6 +117,44 @@ struct TechniqueTests {
     #expect(try fetchOnly() == before)
   }
 
+  @Test func mergesPhotosWithoutALinkOrAnAuthor() throws {
+    var photo = try technique()
+    photo.url = nil
+    photo.author = nil
+    try add(photo)
+    #expect(try add(photo) == false)
+    var other = photo
+    other.steps = ["Démarrez à froid."]
+    #expect(try add(other))
+
+    let merged = try fetchOnly()
+    #expect(merged.sources.count == 2)
+    #expect(merged.sources.allSatisfy { $0.url == nil && $0.author == nil })
+    #expect(texts(.step, merged) == ["Séchez la peau.", "Posez le filet côté peau."])
+  }
+
+  /// The technique's steps are those of its first source, so that one has to stay first.
+  @Test(arguments: [0, -1000, 0.0004])
+  func keepsTheFirstSourceFirst(delay: TimeInterval) throws {
+    let now = Date(timeIntervalSince1970: 1_700_000_000.123)
+    let first = try technique()
+    let others = (0..<4).map { index in
+      var other = first
+      other.url = "https://example.com/\(index)"
+      return other
+    }
+    try database.write { db in
+      try TechniqueDetails(first, now: now).add(to: db)
+      for other in others { try TechniqueDetails(other, now: now + delay).add(to: db) }
+    }
+    let saved = try fetchOnly()
+    #expect(saved.sources.map(\.url) == [first.url] + others.map(\.url))
+
+    // Exporting and restoring keeps the order too.
+    let copy = TechniqueDetails(SchemaTechnique(saved))
+    #expect(copy.sources.sorted { $0.createdAt < $1.createdAt }.map(\.url) == saved.sources.map(\.url))
+  }
+
   @Test func keepsWhatTheUserChanged() throws {
     try add(technique())
     try database.write { db in

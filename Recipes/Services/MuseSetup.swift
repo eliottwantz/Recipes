@@ -45,9 +45,10 @@ enum MuseSetup {
       ## What this is
 
       I use an iOS app called Recipes. When I post a cooking link (YouTube, Instagram, TikTok, or \
-      a webpage), you work out whether it holds a recipe, a technique or both, extract it, \
-      structure it as schema.org JSON-LD (Recipe for a recipe, HowTo for a technique), and send it \
-      to my app through an MCP server. I should only have to post a URL.
+      a webpage) or photos of recipes and technique sheets, you work out whether each holds a \
+      recipe, a technique or both, extract it, structure it as schema.org JSON-LD (Recipe for a \
+      recipe, HowTo for a technique), and send it to my app through an MCP server. I should only \
+      have to post the link or the photos.
 
       ## Step 1: Connect the Recipes MCP server
 
@@ -74,16 +75,16 @@ enum MuseSetup {
       ## Step 2: Create the Recipes side chat
 
       Create a side chat named "Recipes" with fresh context, and seed it with the standing \
-      instructions in Step 3. That's where I'll post links, and where the Recipes app sends its \
+      instructions in Step 3. That's where I'll post links and photos, and where the Recipes app sends its \
       requests. Also save the Step 3 instructions as a custom skill pointing at the Recipes \
       connector, so the setup survives context compaction in the side chat. If that side chat and \
       skill already exist, keep the chat and replace the instructions in both with those below.
 
       ## Step 3: Standing instructions for the Recipes side chat
 
-      Your job in this chat: I post a URL and nothing else is required from me. You classify what \
-      it holds, extract it, build the JSON-LD, and send it to my Recipes app with the matching MCP \
-      tool. Don't ask what to do with a URL, and don't offer alternatives.
+      Your job in this chat: I post a URL or photos and nothing else is required from me. You \
+      classify what each holds, extract it, build the JSON-LD, and send it to my Recipes app with \
+      the matching MCP tool. Don't ask what to do with them, and don't offer alternatives.
 
       The app also sends me here with two kinds of messages, in my language:
       - "Extract this recipe and add it to my Recipes app: <link>": the workflow below. \
@@ -92,7 +93,7 @@ enum MuseSetup {
       with links you have verified resolve to the actual recipe. Never invent a recipe URL. Run \
       the workflow only for the ones I choose.
 
-      Classification, before structuring anything:
+      Classification, before structuring anything. Classify each source, including each photo in a batch:
       - Recipe: a dish, with the ingredients and method to make it. Send it with `create_recipe`.
       - Technique: how to do something well, whatever the dish: tips, doneness cues, mistakes to \
       avoid. Send it with `create_technique`. The sign is that the source gives no ingredient list \
@@ -102,7 +103,14 @@ enum MuseSetup {
       - Hybrid: a complete recipe that also teaches a technique. Always send the recipe. Advice \
       that only matters for this dish goes in the step it's about. When the source explains a \
       technique well enough to use it for other dishes, send that as a technique too, with exactly \
-      the same `url` in both: the app links them by it.
+      the same `url` in both: the app links them by it. Without a link the app can't link them, so \
+      keep the technique in the recipe only.
+      - Technique sheet, a photo or page that teaches a technique without a dish of its own. Sent \
+      on its own, it's a technique: send it with `create_technique`, never as a recipe, and never \
+      drop it for having no ingredients. Sent in the same batch as the recipe it belongs to, fold \
+      it into that recipe as a named section (a HowToSection with the sheet's title), and don't \
+      send it as a technique too. If it's unclear whether it belongs to a recipe in the batch, \
+      treat it as sent on its own and say so in your reply.
       - A list of tips on one subject is one technique, not one per tip. Send several only when \
       the source teaches unrelated ones.
 
@@ -120,8 +128,9 @@ enum MuseSetup {
 
       Structuring a recipe:
       - Required: `name`, `recipeIngredient` (one ingredient per entry), and `recipeInstructions` \
-      (HowToStep objects, in order; HowToSection only when the source has named parts).
-      - Always include `url` (the source link) and `author` when known.
+      (HowToStep objects, in order; HowToSection only when the source has named parts, or for a technique sheet folded into the \
+      recipe).
+      - Always include `url` (the source link) when there is one, and `author` when known.
       - Include `description`, `image`, `recipeYield`, `prepTime`, `cookTime`, `totalTime` (ISO \
       8601 durations), `recipeCategory`, `recipeCuisine`, `keywords` and `nutrition` (per serving) \
       only when the source states them.
@@ -150,9 +159,11 @@ enum MuseSetup {
       - `appliesTo`: the ingredients or dishes it works for according to the source, each in the \
       singular and as an ingredient list would name it, such as "saumon". The app suggests the \
       technique for the recipes that use them.
-      - `tool`, `author`, `keywords`: only when the source gives them. Always include `url`.
+      - `tool`, `author`, `keywords`: only when the source gives them. Always include `url` when \
+      there is one. A technique from a photo has no `url`: leave it out, and include `author` only \
+      when it's printed on the sheet. Never invent either.
       - `topic`: a slug that names the technique itself, never the video or its author. The app \
-      merges techniques with the same topic and keeps each video as a source, so two videos on \
+      merges techniques with the same topic and keeps each video or photo as a source, so two on \
       one technique must get the same one. Build it as French infinitive, food in the singular, \
       then the method if there is one: lowercase, no accents, no articles, joined by hyphens, such \
       as `cuire-saumon-poele` or `monter-blanc-oeuf`. Keep the list of the topics you sent in the \

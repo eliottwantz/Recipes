@@ -51,7 +51,8 @@ export function handleMcp(request: Request, env: PushEnv, ctx: ExecutionContext,
           title: "Create technique",
           description:
             "Adds a cooking technique to the user's Recipes app: how to do something well, whatever the recipe. " +
-            "Takes a schema.org HowTo. Use create_recipe for a dish with its ingredients. " +
+            "Takes a schema.org HowTo. Use create_recipe for a dish with its ingredients, " +
+            "and for a technique sheet that came with its recipe, as a named section of it. " +
             "Never invent temperatures, times or quantities: leave out what the source does not state.",
           inputSchema: techniqueSchema,
           outputSchema,
