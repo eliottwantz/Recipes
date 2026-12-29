@@ -62,8 +62,23 @@ private struct CookingContainer: View {
       RecipeCookingScreen(
         recipeDetails: recipeDetails, scaleFactor: session.scaleFactor,
         currentStep: $session.currentStep)
-    } else {
+    } else if $recipeDetails.isLoading {
       Color.black.ignoresSafeArea()
+    } else {
+      NavigationStack {
+        ContentUnavailableView(
+          "Recipe not found",
+          systemImage: "book.pages",
+          description: Text("It may have been deleted on another device.")
+        )
+        .background(.black)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(role: .close) { AppRouter.shared.closeCookingScreen() }
+          }
+        }
+      }
+      .preferredColorScheme(.dark)
     }
   }
 }
