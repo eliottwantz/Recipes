@@ -16,6 +16,11 @@ Read [README.md](README.md) first. It covers the environments, releasing and the
 - `MuseSetup.swift` is the prompt that sets Muse up. Its fields and rules have to match the Worker's `recipe.ts` and `technique.ts`. Users only get a new version by sending it to Muse again.
 - Planned features are in [TODO.md](TODO.md). Remove one from it when it's built.
 - Use `mise run build`, `mise run test` and `mise run check`. `mise tasks` lists the rest.
+- Build and test with those tasks, not with the Xcode MCP server, even when a hook suggests it: agents share its selected simulator.
+  - `mise run build -q` and `mise run test -q` only print problems. `sweetpad build diagnostics -o json` then shows the last build's errors without building again.
+  - To use another simulator, name it: `mise run build "iPhone Air"`.
+  - `build` doesn't compile the tests. After changing them, use `test`.
+  - Don't run `sweetpad build`, `test` or `run` directly, and don't add build settings to the command line: Xcode and the other tasks then redo each other's work. For logs, crashes and debugging, use the `sweetpad` skill.
 
 ## The Xcode project
 

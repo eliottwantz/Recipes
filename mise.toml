@@ -2,6 +2,15 @@
 bun = "1"
 node = "26"
 xcbeautify = "3"
+"packslip:github.com/sweetpad-dev/sweetpad/tools/cli" = "0.1"
+
+[settings.skills]
+dirs = [".agents/skills", ".claude/skills"]
+
+[skills.sweetpad]
+source = "github:sweetpad-dev/sweetpad"
+path = "skills/sweetpad"
+version = "cli-v0.1"
 
 [env]
 SENTRY_DISABLED = "true"
@@ -11,18 +20,32 @@ shell = "bash -o pipefail -c"
 description = "Install the Worker's packages and resolve the Swift ones"
 run = [
   "cd worker && bun install",
-  "xcodebuild -project Recipes.xcodeproj -scheme Recipes -skipMacroValidation -resolvePackageDependencies | xcbeautify",
+  "source .mise/lib/xcodebuild.sh && xcodebuild -project Recipes.xcodeproj -scheme Recipes -skipMacroValidation -resolvePackageDependencies | xcbeautify",
 ]
 
 [tasks.build]
-description = "Build the development app for the simulator"
-run = "xcodebuild -project Recipes.xcodeproj -scheme Recipes -destination 'generic/platform=iOS Simulator' -skipMacroValidation build | xcbeautify"
+description = "Build the development app for a simulator, the same one as the tests to reuse its build"
+usage = '''
+arg "[simulator]" default="iPhone 18 Pro" help="Name of the simulator"
+flag "-q --quiet" help="Only print errors and warnings"
+'''
+run = "source .mise/lib/xcodebuild.sh && sweetpad build --scheme Recipes --configuration Debug --on \"${usage_simulator?}\" --non-interactive $([ \"${usage_quiet:-}\" = true ] && echo --quiet)"
+shell = "bash -o pipefail -c"
+
+[tasks.device]
+description = "Run the development app on a connected iPhone, with the same logs as Xcode"
+# The variables make the app print its debug logs to the console, without <private>.
+run = "source .mise/lib/xcodebuild.sh && sweetpad run --device --env OS_ACTIVITY_DT_MODE=YES --env OS_ACTIVITY_MODE=debug"
+raw = true
 shell = "bash -o pipefail -c"
 
 [tasks.test]
 description = "Test the app in a simulator"
-usage = 'arg "[simulator]" default="iPhone 18 Pro" help="Name of the simulator"'
-run = "xcodebuild -project Recipes.xcodeproj -scheme Recipes -destination \"platform=iOS Simulator,name=${usage_simulator?}\" -skipMacroValidation test | xcbeautify"
+usage = '''
+arg "[simulator]" default="iPhone 18 Pro" help="Name of the simulator"
+flag "-q --quiet" help="Only print errors and warnings"
+'''
+run = "source .mise/lib/xcodebuild.sh && sweetpad test --scheme Recipes --configuration Debug --on \"${usage_simulator?}\" --non-interactive $([ \"${usage_quiet:-}\" = true ] && echo --quiet)"
 shell = "bash -o pipefail -c"
 
 [tasks.check]
@@ -34,7 +57,7 @@ shell = "bash -o pipefail -c"
 description = "Delete the archives and the app's build products"
 run = [
   "rm -rf .archives",
-  "xcodebuild -project Recipes.xcodeproj -scheme Recipes -skipMacroValidation clean | xcbeautify",
+  "source .mise/lib/xcodebuild.sh && xcodebuild -project Recipes.xcodeproj -scheme Recipes -skipMacroValidation clean | xcbeautify",
 ]
 
 [tasks."worker:dev"]

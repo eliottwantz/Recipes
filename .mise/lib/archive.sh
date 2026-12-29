@@ -1,6 +1,8 @@
 # Sourced by the release tasks. Archives the production app into .archives/<version>-<build>.
 # The build number goes up by one with every upload, across versions. Each upload is tagged
 # v<version>+<build>, so the next one is the highest tagged build plus one.
+source .mise/lib/xcodebuild.sh
+
 version="$(sed -n 's/^MARKETING_VERSION = //p' Configuration/Version.xcconfig)"
 last_build="$(jj tag list -T 'name ++ "\n"' 'glob:v*+*' | sed 's/.*+//' | grep -E '^[0-9]+$' | sort -n | tail -1 || true)"
 build=$((${last_build:-0} + 1))

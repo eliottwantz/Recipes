@@ -9,3 +9,11 @@ RECIPES_API_URL = https:/$()/dev.recipes.develiott.com
 
 // Its localized app name would replace "Recipes Dev".
 EXCLUDED_SOURCE_FILE_NAMES = Recipes-InfoPlist.xcstrings
+
+// Reuses compilations across clean builds, branches and checkouts. Release archives don't use it.
+// Xcode and xcodebuild share the cache, at the location set in Xcode's settings.
+COMPILATION_CACHE_ENABLE_CACHING = YES
+
+// xcodebuild also builds simulator apps for Intel, even with ONLY_ACTIVE_ARCH, which compiles every
+// edit twice. Setting this on the command line instead makes it redo work that Xcode did.
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64

@@ -1,0 +1,24 @@
+{
+  "debug": [
+    {
+      "name": "Debug on Simulator",
+      "type": "lldb",
+      "adapter": "sweetpad dap",
+      "scheme": "Recipes Debugging",
+      "configuration": "Debug",
+      "destination": "booted"
+    },
+    {
+      "name": "Attach to running app",
+      "type": "lldb",
+      "request": "attach",
+      "adapter": "sweetpad dap",
+      "scheme": "Recipes Debugging",
+      "destination": "booted"
+    }
+  ],
+  "configurations": [
+    { "name": "Run", "command": "mise run device" },
+    { "name": "Build", "command": "mise run build" }
+  ]
+}
