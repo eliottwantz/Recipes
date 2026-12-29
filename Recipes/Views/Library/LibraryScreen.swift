@@ -86,7 +86,10 @@ struct LibraryScreen: View {
       }
       .navigationDestination(for: AppRouter.Route.self) { route in
         switch route {
-        case .recipe(let id): RecipeDetailScreen(recipeId: id)
+        case .recipe(let id):
+          RecipeDetailScreen(recipeId: id)
+            // A link can replace the recipe that's open. The new one starts with its own amounts.
+            .id(id)
         case .meal: MealPlanScreen()
         }
       }
