@@ -30,6 +30,7 @@ struct ContentView: View {
     // Presented here only, so that recipes open in several tabs don't present them twice.
     .sheet(item: $appRouter.destination.addRecipe) { AddRecipeScreen(recipeDetails: $0) }
     .sheet(item: $appRouter.destination.editRecipe) { RecipeEditScreen(recipeDetails: $0) }
+    .sheet(item: $appRouter.destination.technique) { TechniqueFormScreen(details: $0) }
     .sheet(item: $appRouter.destination.journal) { JournalEntryScreen(entry: $0) }
     .sheet(
       isPresented: $appRouter.destination.settings, onDismiss: { appRouter.settingsDidClose() }

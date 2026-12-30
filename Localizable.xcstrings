@@ -389,12 +389,122 @@
         }
       }
     },
+    "50 °C" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 °C"
+          }
+        }
+      }
+    },
+    "Add Key Point" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un point clé"
+          }
+        }
+      }
+    },
+    "Add Mistake" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une erreur"
+          }
+        }
+      }
+    },
+    "Add Source" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une source"
+          }
+        }
+      }
+    },
+    "Add Step" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une étape"
+          }
+        }
+      }
+    },
     "Avoid" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "À éviter"
+          }
+        }
+      }
+    },
+    "Temperature" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Température"
+          }
+        }
+      }
+    },
+    "Delete %lld techniques?" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld technique?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld techniques?"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Supprimer %lld technique ?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Supprimer %lld techniques ?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Frying pan, spatula" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poêle, spatule"
           }
         }
       }
@@ -467,6 +577,26 @@
         }
       }
     },
+    "Salmon, trout" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saumon, truite"
+          }
+        }
+      }
+    },
+    "Searing, fish" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisie, poisson"
+          }
+        }
+      }
+    },
     "See its own steps" : {
       "localizations" : {
         "fr" : {
@@ -477,12 +607,32 @@
         }
       }
     },
+    "Select techniques" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner des techniques"
+          }
+        }
+      }
+    },
     "Send Muse a video that shows how to do something well, such as crisping salmon skin. It ends up here, apart from your recipes." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envoyez à Muse une vidéo qui montre comment réussir un geste, comme rendre croustillante la peau du saumon. Elle arrive ici, à part de vos recettes."
+          }
+        }
+      }
+    },
+    "Separate them with commas. The technique is suggested for recipes that use them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparez-les par des virgules. La technique est suggérée pour les recettes qui les utilisent."
           }
         }
       }
@@ -543,6 +693,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Techniques, ingrédients, ustensiles"
+          }
+        }
+      }
+    },
+    "The technique could not be saved" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La technique n’a pas pu être enregistrée"
           }
         }
       }
@@ -4975,12 +5135,42 @@
         }
       }
     },
+    "What not to do" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’il ne faut pas faire"
+          }
+        }
+      }
+    },
+    "What to do" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’il faut faire"
+          }
+        }
+      }
+    },
     "When Muse asks for it, create a key and paste it on the secure page Muse links to. The key can add recipes but can't read your library." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quand Muse vous la demande, créez une clé et collez-la sur la page sécurisée que Muse vous envoie. La clé peut ajouter des recettes, mais pas lire votre bibliothèque."
+          }
+        }
+      }
+    },
+    "Why it works" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pourquoi ça marche"
           }
         }
       }
@@ -5005,6 +5195,16 @@
         }
       }
     },
+    "Works for" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convient à"
+          }
+        }
+      }
+    },
     "Works with most recipe sites." : {
       "localizations" : {
         "fr" : {
@@ -5021,6 +5221,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Écrire une recette"
+          }
+        }
+      }
+    },
+    "Write a technique" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrire une technique"
           }
         }
       }

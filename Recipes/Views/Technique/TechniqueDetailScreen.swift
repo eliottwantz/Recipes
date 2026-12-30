@@ -6,7 +6,7 @@ struct TechniqueDetailScreen: View {
   @Fetch private var details: TechniqueDetails?
   @FetchAll private var recipes: [Recipe]
   @Environment(\.dismiss) private var dismiss
-  @State private var deleted: Technique?
+  @State private var deleted: [Technique] = []
   @State private var showsLinks = false
   @State private var shownSource: TechniqueSource?
 
@@ -27,10 +27,13 @@ struct TechniqueDetailScreen: View {
           .toolbar {
             ToolbarItem(placement: .primaryAction) {
               Menu("More", systemImage: "ellipsis") {
+                Button("Edit", systemImage: "pencil") {
+                  AppRouter.shared.destination = .technique(details)
+                }
                 Button("Link recipes", systemImage: "link") { showsLinks = true }
                 Section {
                   Button("Delete", systemImage: "trash", role: .destructive) {
-                    deleted = details.technique
+                    deleted = [details.technique]
                   }
                 }
               }
@@ -38,7 +41,7 @@ struct TechniqueDetailScreen: View {
           }
           .sheet(isPresented: $showsLinks) { LinkRecipesSheet(techniqueId: details.id) }
           .sheet(item: $shownSource) { TechniqueSourceSheet(source: $0) }
-          .deletesTechnique($deleted) { dismiss() }
+          .deletesTechniques($deleted) { dismiss() }
       } else if !$details.isLoading {
         ContentUnavailableView(
           "Technique not found", systemImage: "lightbulb",
@@ -51,6 +54,7 @@ struct TechniqueDetailScreen: View {
 
   private func content(_ details: TechniqueDetails) -> some View {
     let technique = details.technique
+    let sources = sources(details)
     return VStack(alignment: .leading, spacing: 26) {
       VStack(alignment: .leading, spacing: 8) {
         Text(technique.name)
@@ -76,17 +80,13 @@ struct TechniqueDetailScreen: View {
           }
         }
       }
-      if !sources(details).isEmpty {
+      if !sources.isEmpty {
         DetailSection("Sources") {
           VStack(alignment: .leading, spacing: 12) {
-            ForEach(sources(details)) { source in
-              if source.id != sources(details).first?.id { Divider() }
-              // Its steps aren't on this page, unlike those of the first source.
+            ForEach(sources, id: \.source.id) { source, hasOwnSteps in
+              if source.id != sources.first?.source.id { Divider() }
               TechniqueSourceRow(
-                source: source,
-                onShowSteps: source.id == details.sources.first?.id
-                  || SchemaTechnique(json: source.content) == nil
-                  ? nil : { shownSource = source })
+                source: source, onShowSteps: hasOwnSteps ? { shownSource = source } : nil)
             }
           }
           .detailCard()
@@ -103,11 +103,16 @@ struct TechniqueDetailScreen: View {
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  /// Those with something to show. A photo can have neither a link nor an author, and the steps of
-  /// the first source are already on this page.
-  private func sources(_ details: TechniqueDetails) -> [TechniqueSource] {
-    details.sources.filter {
-      $0.author != nil || $0.websiteURL != nil || $0.id != details.sources.first?.id
+  /// Those with something to show: a photo can have neither a link nor an author. The steps on this
+  /// page are the first source's until they're edited, so only other ones are worth showing.
+  private func sources(_ details: TechniqueDetails)
+    -> [(source: TechniqueSource, hasOwnSteps: Bool)]
+  {
+    let steps = details.items(.step).map(\.text)
+    return details.sources.compactMap { source in
+      let hasOwnSteps = SchemaTechnique(json: source.content).map { $0.steps != steps } ?? false
+      guard source.author != nil || source.websiteURL != nil || hasOwnSteps else { return nil }
+      return (source, hasOwnSteps)
     }
   }
 }
@@ -152,7 +157,9 @@ private struct TechniqueContent: View {
           ForEach(Array(parameters.enumerated()), id: \.offset) { index, parameter in
             if index > 0 { Divider() }
             VStack(alignment: .leading, spacing: 2) {
-              Text(parameter.name).font(.subheadline).foregroundStyle(.secondary)
+              if !parameter.name.isEmpty {
+                Text(parameter.name).font(.subheadline).foregroundStyle(.secondary)
+              }
               TechniqueText(parameter.value).fontWeight(.semibold)
             }
             .accessibilityElement(children: .combine)

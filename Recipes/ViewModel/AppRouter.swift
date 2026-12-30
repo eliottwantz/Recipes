@@ -48,6 +48,8 @@ final class AppRouter {
     case mealCooking
     case editRecipe(RecipeDetails)
     case addRecipe(RecipeDetails)
+    /// A technique to write or edit.
+    case technique(TechniqueDetails)
     /// A journal entry, new or saved.
     case journal(JournalEntry)
     case settings

@@ -155,6 +155,126 @@ struct TechniqueTests {
     #expect(copy.sources.sorted { $0.createdAt < $1.createdAt }.map(\.url) == saved.sources.map(\.url))
   }
 
+  // MARK: - Editing
+
+  @discardableResult
+  private func write(_ name: String, _ edit: (inout TechniqueDetails) -> Void = { _ in }) throws
+    -> [Technique]
+  {
+    var new = TechniqueDetails.empty
+    new.technique.name = name
+    edit(&new)
+    return try database.write { db in
+      try new.saveEdits(from: .empty, in: db)
+      return try Technique.order(by: \.topic).fetchAll(db)
+    }
+  }
+
+  @Test func writesATechnique() throws {
+    try write("  Monter les blancs ") { new in
+      func item(_ kind: TechniqueItem.Kind, _ label: String?, _ text: String) -> TechniqueItem {
+        TechniqueItem(
+          id: UUID(), techniqueId: new.id, kind: kind.rawValue, label: label, text: text)
+      }
+      new.technique.appliesTo = " œufs,, meringue "
+      new.technique.summary = " "
+      new[.step] = [item(.step, nil, " Fouettez. "), item(.step, nil, " ")]
+      new[.parameter] = [item(.parameter, "Bec d'oiseau", ""), item(.parameter, "Durée", "5 min")]
+      new.sources = [TechniqueSource(id: UUID(), techniqueId: new.id)]
+    }
+
+    let saved = try fetchOnly()
+    #expect(saved.technique.name == "Monter les blancs")
+    #expect(saved.technique.topic == "monter-les-blancs")
+    #expect(saved.id == Technique.id(forTopic: "monter-les-blancs"))
+    #expect(saved.technique.appliesTo == "œufs, meringue")
+    #expect(saved.technique.summary == nil)
+    #expect(texts(.step, saved) == ["Fouettez."])
+    #expect(saved.items(.parameter).map(\.label) == [nil, "Durée"])
+    #expect(texts(.parameter, saved) == ["Bec d'oiseau", "5 min"])
+    #expect(saved.sources.isEmpty)
+    // Exported and restored, it's the same one, still without a source.
+    let copy = TechniqueDetails(SchemaTechnique(saved))
+    #expect(copy.id == saved.id)
+    #expect(copy.sources.isEmpty)
+  }
+
+  @Test func writingNeverMergesIntoAnotherTechnique() throws {
+    try write("Pâte")
+    #expect(try write("pate").map(\.topic) == ["pate", "pate-2"])
+    // Names without a letter for a slug.
+    try write("天ぷら")
+    #expect(try write("天ぷら").count == 4)
+  }
+
+  @Test func mergesAVideoIntoAWrittenTechnique() throws {
+    try write("Cuire saumon poêle") { new in
+      new[.step] = [
+        TechniqueItem(id: UUID(), techniqueId: new.id, kind: "step", text: "À ma façon.")
+      ]
+    }
+    try add(technique())
+    let merged = try fetchOnly()
+    #expect(merged.technique.name == "Cuire saumon poêle")
+    #expect(texts(.step, merged) == ["À ma façon."])
+    #expect(texts(.mistake, merged) == ["Retourner le filet trop tôt."])
+    #expect(merged.sources.count == 1)
+  }
+
+  @Test func editsATechnique() throws {
+    try add(technique())
+    let original = try fetchOnly()
+    var edited = original
+    edited.technique.name = "Mon saumon"
+    edited[.step].swapAt(0, 1)
+    edited[.mistake] = []
+    edited.sources[0].author = "Moi"
+    try database.write { try edited.saveEdits(from: original, in: $0) }
+
+    let saved = try fetchOnly()
+    #expect(saved.technique.name == "Mon saumon")
+    #expect(saved.technique.topic == "cuire-saumon-poele")
+    #expect(texts(.step, saved) == ["Posez le filet côté peau.", "Séchez la peau."])
+    #expect(texts(.mistake, saved).isEmpty)
+    #expect(texts(.parameter, saved) == ["50 °C"])
+    #expect(saved.sources.map(\.author) == ["Moi"])
+    #expect(saved.sources.map(\.content) == original.sources.map(\.content))
+    // The same video doesn't bring back what was removed.
+    #expect(try add(technique()) == false)
+  }
+
+  @Test func savingWithoutAChangeWritesNothing() throws {
+    try add(technique())
+    let original = try fetchOnly()
+    try database.write { try original.saveEdits(from: original, in: $0) }
+    #expect(try fetchOnly() == original)
+  }
+
+  /// Muse can send another video while the form is open.
+  @Test func editingKeepsWhatWasAddedMeanwhile() throws {
+    try add(technique())
+    let original = try fetchOnly()
+    var other = try technique()
+    other.url = "https://example.com/saumon"
+    other.mistakes = ["Saler après la cuisson"]
+    try add(other)
+
+    var edited = original
+    edited[.mistake] = []
+    try database.write { try edited.saveEdits(from: original, in: $0) }
+    let saved = try fetchOnly()
+    #expect(texts(.mistake, saved) == ["Saler après la cuisson"])
+    #expect(saved.sources.count == 2)
+  }
+
+  @Test func savesEditsOfATechniqueDeletedMeanwhile() throws {
+    try add(technique())
+    let original = try fetchOnly()
+    try database.write { try Technique.all.delete().execute($0) }
+    try database.write { try original.saveEdits(from: original, in: $0) }
+    #expect(try fetchOnly().items.map(\.text) == original.items.map(\.text))
+  }
+
   @Test func keepsWhatTheUserChanged() throws {
     try add(technique())
     try database.write { db in

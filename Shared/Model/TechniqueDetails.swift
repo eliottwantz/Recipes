@@ -5,7 +5,8 @@ import SQLiteData
 struct TechniqueDetails: Equatable, Identifiable, Sendable {
   var technique: Technique
   var items: [TechniqueItem] = []
-  /// Oldest first: the technique's own steps are those of the first one.
+  /// Oldest first: the technique's own steps are those of the first one, until they're edited. One
+  /// written in the app can have none.
   var sources: [TechniqueSource] = []
 
   var id: Technique.ID { technique.id }
@@ -65,7 +66,10 @@ extension TechniqueDetails {
     for parameter in source.parameters { add(.parameter, parameter.name, parameter.value) }
     self.items = items
 
-    if source.sources.isEmpty {
+    if source.sources.isEmpty, source.dateCreated != nil {
+      // Exported by the app: it was written there, or its sources were removed.
+      sources = []
+    } else if source.sources.isEmpty {
       var content = source
       content.recipeIDs = []
       sources = [
@@ -127,6 +131,110 @@ extension TechniqueDetails {
     merged.updatedAt = .now
     try Technique.upsert { merged }.execute(db)
     return true
+  }
+}
+
+// MARK: - Editing
+
+extension TechniqueDetails {
+  /// One to write. It gets its topic, and the ID that goes with it, when it's saved.
+  static var empty: Self { Self(technique: Technique(id: UUID())) }
+
+  var isNew: Bool { technique.topic.isEmpty }
+
+  subscript(kind: TechniqueItem.Kind) -> [TechniqueItem] {
+    get { items(kind) }
+    set { items = items.filter { $0.kind != kind.rawValue } + newValue }
+  }
+
+  /// Saves what was written or edited. The topic stays the same whatever the new name, so that
+  /// other videos on it are still merged.
+  /// - Parameter original: What was there when editing started. Only what differs from it is
+  ///   written or deleted, because Muse or another device can add to the technique meanwhile.
+  func saveEdits(from original: Self, in db: Database) throws {
+    var new = normalized()
+    var old: Self?
+    if isNew {
+      new = new.moved(toTopic: try Technique.freeTopic(for: new.technique.name, in: db))
+    } else if try Technique.find(id).fetchCount(db) > 0 {
+      old = original
+    }
+    if new == old { return }
+
+    if old != nil { new.technique.updatedAt = .now }
+    try Technique.upsert { new.technique }.execute(db)
+    for row in new.items where old?.items.contains(row) != true {
+      try TechniqueItem.upsert { row }.execute(db)
+    }
+    for row in new.sources where old?.sources.contains(row) != true {
+      try TechniqueSource.upsert { row }.execute(db)
+    }
+
+    guard let old else { return }
+    let keptIDs = Set(new.items.map(\.id) + new.sources.map(\.id))
+    for row in old.items where !keptIDs.contains(row.id) {
+      try TechniqueItem.delete(row).execute(db)
+    }
+    for row in old.sources where !keptIDs.contains(row.id) {
+      try TechniqueSource.delete(row).execute(db)
+    }
+  }
+
+  /// Trims texts, drops empty rows and numbers the rest in order.
+  func normalized() -> Self {
+    var copy = self
+    copy.technique.name = technique.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    copy.technique.summary = technique.summary?.trimmedOrNil
+    for list in [\Technique.appliesTo, \.tools, \.keywords] {
+      copy.technique[keyPath: list] = technique[keyPath: list]?.commaSeparated.listText
+    }
+    copy.items = items.compactMap { row in
+      var row = row
+      row.label = row.label?.trimmedOrNil
+      // Only one of a parameter's two texts was filled in.
+      guard let text = row.text.trimmedOrNil ?? row.label else { return nil }
+      if row.text.trimmedOrNil == nil { row.label = nil }
+      row.text = text
+      return row
+    }
+    for index in copy.items.indices { copy.items[index].position = index }
+    copy.sources = sources.compactMap { row in
+      var row = row
+      row.url = row.url?.trimmedOrNil
+      row.author = row.author?.trimmedOrNil
+      // A photo has neither, but has content.
+      return row.url == nil && row.author == nil && row.content.isEmpty ? nil : row
+    }
+    .keepingOrder()
+    return copy
+  }
+
+  private func moved(toTopic topic: String) -> Self {
+    let id = Technique.id(forTopic: topic)
+    var copy = self
+    copy.technique = Technique(
+      id: id, topic: topic, name: technique.name, summary: technique.summary,
+      appliesTo: technique.appliesTo, tools: technique.tools, keywords: technique.keywords,
+      createdAt: technique.createdAt, updatedAt: technique.updatedAt)
+    for index in copy.items.indices { copy.items[index].techniqueId = id }
+    for index in copy.sources.indices { copy.sources[index].techniqueId = id }
+    return copy
+  }
+}
+
+extension Technique {
+  /// A topic from a name that no technique has yet: writing one must not merge it into another.
+  fileprivate static func freeTopic(for name: String, in db: Database) throws -> String {
+    let slug = name.slug
+    // Such as a name in Japanese.
+    guard !slug.isEmpty else { return UUID().uuidString.lowercased() }
+    var topic = slug
+    var number = 2
+    while try Technique.find(id(forTopic: topic)).fetchCount(db) > 0 {
+      topic = "\(slug)-\(number)"
+      number += 1
+    }
+    return topic
   }
 }
 

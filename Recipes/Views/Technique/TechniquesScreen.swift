@@ -8,7 +8,9 @@ struct TechniquesScreen: View {
   private var techniques
   @FetchAll(Technique.where { _ in false }) private var matches
   @State private var searchText = ""
-  @State private var deleted: Technique?
+  @State private var isSelecting = false
+  @State private var selection = Set<Technique.ID>()
+  @State private var deleted: [Technique] = []
   @State private var errorMessage: String?
 
   private var query: String { searchText.trimmingCharacters(in: .whitespaces) }
@@ -21,12 +23,26 @@ struct TechniquesScreen: View {
       ScrollView {
         LazyVStack(spacing: 12) {
           ForEach(visible) { technique in
-            NavigationLink(value: AppRouter.Route.technique(technique.id)) {
-              TechniqueCard(technique: technique)
-            }
-            .buttonStyle(.plain)
-            .contextMenu {
-              Button("Delete", systemImage: "trash", role: .destructive) { deleted = technique }
+            if isSelecting {
+              let isSelected = selection.contains(technique.id)
+              Button {
+                selection.formSymmetricDifference([technique.id])
+              } label: {
+                TechniqueCard(technique: technique, isSelected: isSelected)
+              }
+              .buttonStyle(.plain)
+              .accessibilityAddTraits(isSelected ? .isSelected : [])
+            } else {
+              NavigationLink(value: AppRouter.Route.technique(technique.id)) {
+                TechniqueCard(technique: technique)
+              }
+              .buttonStyle(.plain)
+              .contextMenu {
+                Button("Edit", systemImage: "pencil") { edit(technique) }
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                  deleted = [technique]
+                }
+              }
             }
           }
         }
@@ -54,8 +70,54 @@ struct TechniquesScreen: View {
         }
       }
       .routeDestinations()
-      .deletesTechnique($deleted)
+      .toolbar { toolbar }
+      .deletesTechniques($deleted) { withAnimation { isSelecting = false } }
       .errorAlert("Something went wrong", message: $errorMessage)
+    }
+  }
+
+  @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+    if isSelecting {
+      ToolbarItemGroup(placement: .primaryAction) {
+        Button("Delete", systemImage: "trash", role: .destructive) {
+          deleted = techniques.filter { selection.contains($0.id) }
+        }
+        .disabled(selection.isEmpty)
+        Button("Done", systemImage: "checkmark") {
+          withAnimation { isSelecting = false }
+        }
+        .buttonStyle(.glassProminent)
+        .foregroundStyle(Color.accentForeground)
+      }
+    } else {
+      ToolbarItem(placement: .primaryAction) {
+        Button("Write a technique", systemImage: "plus", action: write)
+      }
+      ToolbarSpacer(.fixed, placement: .primaryAction)
+      ToolbarItem(placement: .primaryAction) {
+        Menu("More", systemImage: "ellipsis") {
+          Button("Select techniques", systemImage: "checkmark.circle") {
+            selection.removeAll()
+            withAnimation { isSelecting = true }
+          }
+          .disabled(techniques.isEmpty)
+        }
+      }
+    }
+  }
+
+  private func write() { AppRouter.shared.destination = .technique(.empty) }
+
+  private func edit(_ technique: Technique) {
+    Task {
+      do {
+        let details = try await database.read {
+          try TechniqueDetails.Request(id: technique.id).fetch($0)
+        }
+        if let details { AppRouter.shared.destination = .technique(details) }
+      } catch {
+        errorMessage = error.localizedDescription
+      }
     }
   }
 
@@ -65,6 +127,8 @@ struct TechniquesScreen: View {
         Label("No techniques yet", systemImage: "lightbulb")
       } description: {
         Text("Send Muse a video that shows how to do something well, such as crisping salmon skin. It ends up here, apart from your recipes.")
+      } actions: {
+        Button("Write a technique", systemImage: "square.and.pencil", action: write)
       }
     } else if !query.isEmpty, visible.isEmpty {
       ContentUnavailableView.search(text: query)
@@ -77,6 +141,8 @@ struct TechniqueCard: View {
   let technique: Technique
   /// Instead of the principle, such as what it's suggested for.
   var caption: Text?
+  /// `nil` when they aren't being selected.
+  var isSelected: Bool?
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
@@ -100,13 +166,26 @@ struct TechniqueCard: View {
       }
       .multilineTextAlignment(.leading)
       Spacer(minLength: 0)
-      Image(systemName: "chevron.right")
-        .font(.footnote.weight(.bold))
-        .foregroundStyle(.tertiary)
-        .accessibilityHidden(true)
+      Group {
+        if let isSelected {
+          Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+            .font(.title2)
+            .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+        } else {
+          Image(systemName: "chevron.right")
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(.tertiary)
+        }
+      }
+      .accessibilityHidden(true)
     }
     .padding(12)
     .background(Color.cardBackground, in: .rect(cornerRadius: 22))
+    .overlay {
+      if isSelected == true {
+        RoundedRectangle(cornerRadius: 22).strokeBorder(.tint, lineWidth: 3)
+      }
+    }
     .contentShape(.rect(cornerRadius: 22))
     .accessibilityElement(children: .combine)
   }
@@ -120,16 +199,16 @@ extension Technique {
 }
 
 extension View {
-  /// Asks before deleting.
-  func deletesTechnique(_ technique: Binding<Technique?>, onDelete: @escaping () -> Void = {})
+  /// Asks before deleting them, and calls `onDelete` once confirmed.
+  func deletesTechniques(_ techniques: Binding<[Technique]>, onDelete: @escaping () -> Void)
     -> some View
   {
-    modifier(TechniqueDeletion(technique: technique, onDelete: onDelete))
+    modifier(TechniqueDeletion(techniques: techniques, onDelete: onDelete))
   }
 }
 
 private struct TechniqueDeletion: ViewModifier {
-  @Binding var technique: Technique?
+  @Binding var techniques: [Technique]
   let onDelete: () -> Void
 
   @Dependency(\.defaultDatabase) private var database
@@ -138,22 +217,33 @@ private struct TechniqueDeletion: ViewModifier {
   func body(content: Content) -> some View {
     content
       .confirmationDialog(
-        "Delete \(technique?.name ?? "")?",
-        isPresented: Binding { technique != nil } set: { if !$0 { technique = nil } },
-        titleVisibility: .visible, presenting: technique
-      ) { technique in
-        Button("Delete", role: .destructive) { delete(technique) }
-      } message: { _ in
-        Text("This can't be undone, and removes it from all your devices.")
+        title, isPresented: Binding { !techniques.isEmpty } set: { if !$0 { techniques = [] } },
+        titleVisibility: .visible, presenting: techniques
+      ) { techniques in
+        Button("Delete", role: .destructive) { delete(techniques.map(\.id)) }
+      } message: { techniques in
+        if techniques.count == 1 {
+          Text("This can't be undone, and removes it from all your devices.")
+        } else {
+          Text("This can't be undone, and removes them from all your devices.")
+        }
       }
       .errorAlert("Something went wrong", message: $errorMessage)
   }
 
-  private func delete(_ technique: Technique) {
+  private var title: Text {
+    if techniques.count == 1, let technique = techniques.first {
+      Text("Delete \(technique.name)?")
+    } else {
+      Text("Delete \(techniques.count) techniques?")
+    }
+  }
+
+  private func delete(_ ids: [Technique.ID]) {
     Task {
       do {
         onDelete()
-        try await database.write { try Technique.find(technique.id).delete().execute($0) }
+        try await database.write { try Technique.where { $0.id.in(ids) }.delete().execute($0) }
       } catch {
         errorMessage = error.localizedDescription
       }
