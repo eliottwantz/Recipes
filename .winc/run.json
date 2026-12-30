@@ -19,6 +19,7 @@
   ],
   "configurations": [
     { "name": "Run", "command": "mise run device" },
+    { "name": "Run on Simulator", "command": "mise run simulator" },
     { "name": "Build", "command": "mise run build" }
   ]
 }

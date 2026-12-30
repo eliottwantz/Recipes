@@ -39,6 +39,13 @@ run = "source .mise/lib/xcodebuild.sh && sweetpad run --device --env OS_ACTIVITY
 raw = true
 shell = "bash -o pipefail -c"
 
+[tasks.simulator]
+description = "Run the development app on a simulator, with the same logs as Xcode"
+usage = 'arg "[simulator]" default="iPhone 18 Pro" help="Name of the simulator"'
+run = "source .mise/lib/xcodebuild.sh && sweetpad run --scheme Recipes --configuration Debug --on \"${usage_simulator?}\" --env OS_ACTIVITY_DT_MODE=YES --env OS_ACTIVITY_MODE=debug"
+raw = true
+shell = "bash -o pipefail -c"
+
 [tasks.test]
 description = "Test the app in a simulator"
 usage = '''
